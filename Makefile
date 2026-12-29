@@ -1,0 +1,50 @@
+PYTHON ?= python3
+UV := .tooling/bin/uv
+CPU := .venv/bin/python
+GPU := .venv-cuda/bin/python
+export UV_PYTHON_INSTALL_DIR := $(CURDIR)/.runtime
+export UV_HTTP_TIMEOUT := 180
+export UV_NO_PROGRESS := 1
+export MKL_NUM_THREADS := 2
+export OMP_NUM_THREADS := 2
+export OPENBLAS_NUM_THREADS := 2
+export TOKENIZERS_PARALLELISM := false
+export HF_HUB_DISABLE_TELEMETRY := 1
+export PYTHONHASHSEED := 42
+
+.PHONY: setup setup-cuda doctor doctor-cpu test lint typecheck smoke clean-generated check
+$(UV):
+	$(PYTHON) -m venv .tooling
+	.tooling/bin/python -m pip --disable-pip-version-check install 'uv==0.14.0'
+
+setup: $(UV)
+	UV_PROJECT_ENVIRONMENT=.venv $(UV) sync --locked --extra cpu --python 3.11
+	$(UV) pip check --python $(CPU)
+
+setup-cuda: $(UV)
+	UV_PROJECT_ENVIRONMENT=.venv-cuda $(UV) sync --locked --extra cuda --python 3.11
+	$(UV) pip check --python $(GPU)
+
+doctor:
+	$(GPU) -m spamshield doctor --device cuda
+
+doctor-cpu:
+	$(CPU) -m spamshield doctor --device cpu
+
+test:
+	HF_HUB_OFFLINE=1 $(CPU) -m pytest -q
+
+lint:
+	$(CPU) -m ruff check src tests
+	$(CPU) -m ruff format --check src tests
+
+typecheck:
+	$(CPU) -m mypy
+
+smoke:
+	HF_HUB_OFFLINE=1 $(CPU) -m spamshield smoke
+
+check: lint typecheck test smoke
+
+clean-generated:
+	$(CPU) -m spamshield clean-generated

@@ -1,0 +1,40 @@
+"""Local command line entry point."""
+
+import argparse
+import json
+import subprocess
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from .local import clean_generated, synthetic, write_result
+from .settings import configuration
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="spamshield")
+    parser.add_argument("--config", type=Path, default=Path("configs/runtime.toml"))
+    commands = parser.add_subparsers(dest="action", required=True)
+    doctor = commands.add_parser("doctor")
+    doctor.add_argument("--device", choices=("cpu", "cuda"), required=True)
+    commands.add_parser("smoke")
+    commands.add_parser("clean-generated")
+    args = parser.parse_args(argv)
+    try:
+        if args.action == "clean-generated":
+            print(json.dumps({"removed": clean_generated(Path.cwd())}))
+            return 0
+        settings = configuration(args.config)
+        from .diagnostics import probe
+
+        if args.action == "doctor":
+            print(json.dumps(probe(args.device, settings), sort_keys=True))
+        elif args.action == "smoke":
+            probe("cpu", settings)
+            result = synthetic(settings)
+            write_result(Path.cwd(), result)
+            print(result.decode().strip())
+        return 0
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
+        print(f"Check failed ({type(error).__name__}): {error}", file=sys.stderr)
+        return 1

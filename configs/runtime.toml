@@ -1,0 +1,4 @@
+[execution]
+seed = 42
+threads = 2
+cuda_index = 0
