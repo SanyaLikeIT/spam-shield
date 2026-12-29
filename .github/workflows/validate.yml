@@ -23,4 +23,4 @@ jobs:
           UV_OFFLINE: "1"
           HF_HUB_OFFLINE: "1"
           PIP_NO_INDEX: "1"
-        run: make doctor-cpu check clean-generated
+        run: make doctor-cpu check verify-storage clean-generated

@@ -19,12 +19,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     doctor.add_argument("--device", choices=("cpu", "cuda"), required=True)
     commands.add_parser("smoke")
     commands.add_parser("clean-generated")
+    commands.add_parser("verify-storage")
+    commands.add_parser("tracking")
     args = parser.parse_args(argv)
     try:
         if args.action == "clean-generated":
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action in {"verify-storage", "tracking"}:
+            from .tracking import serve, verify_stack
+
+            if args.action == "tracking":
+                serve()
+            else:
+                print(json.dumps(verify_stack(settings), sort_keys=True))
+            return 0
         from .diagnostics import probe
 
         if args.action == "doctor":

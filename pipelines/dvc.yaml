@@ -1,0 +1,9 @@
+stages:
+  attest:
+    cmd: python -m spamshield.vault
+    deps:
+      - payload
+      - run.json
+      - expected.json
+    outs:
+      - receipt.json

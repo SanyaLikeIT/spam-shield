@@ -48,3 +48,11 @@ check: lint typecheck test smoke
 
 clean-generated:
 	$(CPU) -m spamshield clean-generated
+
+export MLFLOW_ENABLE_TELEMETRY := false
+export MLFLOW_DISABLE_AGENT_HINT := 1
+export DO_NOT_TRACK := 1
+export DVC_NO_ANALYTICS := 1
+.PHONY: tracking verify-storage
+tracking verify-storage:
+	$(CPU) -m spamshield $@
