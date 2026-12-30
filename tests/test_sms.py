@@ -8,12 +8,12 @@ from urllib.error import URLError
 import pytest
 
 from spamshield import acquire
+from spamshield.ingestion import english_filter
 from spamshield.records import sha
 from spamshield.sms import (
     MANIFEST,
     Catalogue,
     Message,
-    english_filter,
     parse_india,
     parse_uci,
     read_archive,

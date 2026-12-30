@@ -4,7 +4,6 @@ import csv
 import hashlib
 import io
 import re
-import resource
 import tempfile
 import time
 import unicodedata
@@ -14,30 +13,26 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple, Self
 
-from lingua import Language, LanguageDetectorBuilder
 from pydantic import Field, model_validator
 
 from .acquire import acquire
+from .ingestion import MIN_DISTANCE, english_filter, log_ingest
 from .records import (
     Digest,
     Record,
-    Report,
     Run,
     Source,
     atomic,
     canonical,
     code_hash,
     runtime_versions,
-    save,
     sha,
 )
 from .settings import Execution
-from .tracking import log_report
 from .vault import PROJECT, Kind, publish, storage, validate_store
 
 MANIFEST = PROJECT / "configs/sources/sms.json"
 LABELS = {"ham": 0, "spam": 1}
-MIN_DISTANCE = 0.25
 
 
 class Archive(Source):
@@ -127,23 +122,6 @@ def _normalized(text: str) -> str:
     return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", text).casefold())
 
 
-def english_filter() -> Callable[[str], bool]:
-    detector = (
-        LanguageDetectorBuilder.from_all_languages()
-        .with_minimum_relative_distance(MIN_DISTANCE)
-        .build()
-    )
-
-    def accepts(text: str) -> bool:
-        cleaned = re.sub(r"(?i)\S*(?:https?://|www\.|@)\S*", " ", text)
-        return (
-            len(re.findall(r"[a-zA-Z]{2,}", cleaned)) >= 4
-            and detector.detect_language_of(cleaned) == Language.ENGLISH
-        )
-
-    return accepts
-
-
 def screen(
     primary: list[Message], external: list[Message], english: Callable[[str], bool]
 ) -> tuple[list[Message], dict[str, int]]:
@@ -212,18 +190,4 @@ def ingest(settings: Execution, local: Path | None) -> dict[str, str | int]:
         atomic(work / "audit.json", canonical(audit) + b"\n")
         files["audit.json"] = (work / "audit.json", "report")
         publish(base, spec, files)
-    report = Report(
-        run=spec,
-        device="cpu",
-        wall_seconds=time.monotonic() - start,
-        peak_ram_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024,
-        peak_vram_mib=None,
-        parameters=spec.configuration,
-        metrics={k: float(v) for k, v in audit.items()},
-        intervals={},
-        failures=[],
-    )
-    record = log_report(base, report)
-    save(base / "reports" / spec.key / (record + ".json"), report)
-    save(base / "sources" / "sms" / "run.json", spec)
-    return {"run": spec.key, "mlflow": record, **audit}
+    return log_ingest(base, spec, start, audit)

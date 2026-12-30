@@ -1,0 +1,171 @@
+{
+  "enron": {
+    "task": "email",
+    "name": "Enron-Spam (raw)",
+    "authors": "V. Metsis, I. Androutsopoulos and G. Paliouras",
+    "url": "https://www2.aueb.gr/users/ion/data/enron-spam/",
+    "license": "Public research release. No blanket redistribution license in the authors’ README. Local research only.",
+    "retrieved": "2026-12-30",
+    "revision": "Raw release, README 2006-06-19",
+    "sha256": "cb9743d1be8903987309d7574109ff34068b94a3f6399b19a1693161af3bda2e",
+    "format": "tar.gz, original messages",
+    "changes": [
+      "Quarantine the entire SH spam archive. It combines SpamAssassin with Honeypot.",
+      "Extract subject and one visible MIME body. Exclude attachments, quoted history, contacts, paths and source markers. Hash thread links separately.",
+      "Exclude empty and uncertain or non-English messages."
+    ],
+    "rows": 52076,
+    "purpose": "primary",
+    "labels": {
+      "ham": 0,
+      "spam": 1
+    },
+    "lineage": "Six cleaned Enron ham collections and three labeled spam archives from AUEB. BG and GP provide the retained spam. Labels derive from the authors’ archive assignments. Cross-source topic, period and sender differences remain confounders.",
+    "references": [
+      "https://www2.aueb.gr/users/ion/data/enron-spam/readme.txt",
+      "https://www2.aueb.gr/users/ion/docs/ceas2006_paper.pdf"
+    ],
+    "archives": [
+      {
+        "bytes": 1203077,
+        "label": "ham",
+        "rows": 1966,
+        "sha256": "28ad9e6b40a323fba13ece2e63a0aee6f66435ac3f1fd2974a6777eeb39456a2",
+        "url": "https://www2.aueb.gr/users/ion/data/enron-spam/raw/ham/beck-s.tar.gz",
+        "quarantine": false
+      },
+      {
+        "bytes": 1558735,
+        "label": "ham",
+        "rows": 3669,
+        "sha256": "e7aedf0a0ace79f088ecbefeb2070999e5c4d874058150878d0d17d558af4d6f",
+        "url": "https://www2.aueb.gr/users/ion/data/enron-spam/raw/ham/farmer-d.tar.gz",
+        "quarantine": false
+      },
+      {
+        "bytes": 2710567,
+        "label": "ham",
+        "rows": 4363,
+        "sha256": "e90e7170ea31e8136dafc5cddd44f798bd17a24ba8fddc5f2db1810281383270",
+        "url": "https://www2.aueb.gr/users/ion/data/enron-spam/raw/ham/kaminski-v.tar.gz",
+        "quarantine": false
+      },
+      {
+        "bytes": 5310170,
+        "label": "ham",
+        "rows": 4012,
+        "sha256": "4532348c4eb6b3a4ff97ed880a349c5592458debb93956e52c294f612ba1c57b",
+        "url": "https://www2.aueb.gr/users/ion/data/enron-spam/raw/ham/kitchen-l.tar.gz",
+        "quarantine": false
+      },
+      {
+        "bytes": 1818177,
+        "label": "ham",
+        "rows": 2364,
+        "sha256": "1da35e329dd9089e621b5008bf0a62252fcfc37498873b9c189bfe3055c3fa90",
+        "url": "https://www2.aueb.gr/users/ion/data/enron-spam/raw/ham/lokay-m.tar.gz",
+        "quarantine": false
+      },
+      {
+        "bytes": 861594,
+        "label": "ham",
+        "rows": 2714,
+        "sha256": "6396885561aff122b164dc8f56aca0f0656b5835d284c8fc7536a448546f41d6",
+        "url": "https://www2.aueb.gr/users/ion/data/enron-spam/raw/ham/williams-w3.tar.gz",
+        "quarantine": false
+      },
+      {
+        "bytes": 12183597,
+        "label": "spam",
+        "rows": 10000,
+        "sha256": "4a4eb6e9c1bcd899d21ae09bbd4d880f541b5d42d967a47b10198c304e110f8c",
+        "url": "https://www2.aueb.gr/users/ion/data/enron-spam/raw/spam/BG.tar.gz",
+        "quarantine": false
+      },
+      {
+        "bytes": 17117502,
+        "label": "spam",
+        "rows": 13719,
+        "sha256": "b3d60059c1d17d8cbc1c9f42c7070ad41768cf0c7efa7055bce9af96e40f3a5a",
+        "url": "https://www2.aueb.gr/users/ion/data/enron-spam/raw/spam/GP.tar.gz",
+        "quarantine": false
+      },
+      {
+        "bytes": 12639265,
+        "label": "spam",
+        "rows": 9269,
+        "sha256": "387a6ad9d2dad8e1c8881b387d9ab08c2dca348c4ad19d54176a82531eb3e323",
+        "url": "https://www2.aueb.gr/users/ion/data/enron-spam/raw/spam/SH.tar.gz",
+        "quarantine": true
+      }
+    ]
+  },
+  "apache": {
+    "task": "email",
+    "name": "SpamAssassin Public Corpus",
+    "authors": "Justin Mason and SpamAssassin corpus contributors",
+    "url": "https://spamassassin.apache.org/old/publiccorpus/",
+    "license": "Public offline filtering tests. Original senders retain copyright. Never send these messages to a live system. No redistribution.",
+    "retrieved": "2026-12-30",
+    "revision": "20030228 with corrected 20050311 spam_2",
+    "sha256": "fd82ed3a51c7590feba5bf94bc5b2938b583333c62b93ac84f8f8534d63b155b",
+    "format": "tar.bz2, original messages",
+    "changes": [
+      "Exclude cmds control files and older duplicate releases. Drop byte matches to eligible primary mail.",
+      "Extract subject and one visible MIME body. Exclude attachments, quoted history, contacts, paths and source markers. Hash thread links separately.",
+      "Exclude empty and uncertain or non-English messages."
+    ],
+    "rows": 6046,
+    "purpose": "external",
+    "labels": {
+      "ham": 0,
+      "spam": 1
+    },
+    "lineage": "easy_ham, easy_ham_2 and hard_ham are legitimate mail. spam and spam_2 are unsolicited mail. The corrected spam_2 archive contains 1396 messages. Do not query network blacklists.",
+    "references": [
+      "https://spamassassin.apache.org/old/publiccorpus/readme.html"
+    ],
+    "archives": [
+      {
+        "bytes": 1612216,
+        "label": "ham",
+        "rows": 2500,
+        "sha256": "2b7b65904bcfcc31d2b5f51946f2d261370b257402cbbd62930b46ab83367438",
+        "url": "https://spamassassin.apache.org/old/publiccorpus/20030228_easy_ham.tar.bz2",
+        "quarantine": false
+      },
+      {
+        "bytes": 1077892,
+        "label": "ham",
+        "rows": 1400,
+        "sha256": "b4bd3dc5ae5b40f38e99a0e41ad7d16b428b56e818e3a6ffa07330d62004dd38",
+        "url": "https://spamassassin.apache.org/old/publiccorpus/20030228_easy_ham_2.tar.bz2",
+        "quarantine": false
+      },
+      {
+        "bytes": 1029898,
+        "label": "ham",
+        "rows": 250,
+        "sha256": "ce2ce67880643dbde65ea7f85bffbfe4417349c4bd80b6b0de56262ae6b0a9c9",
+        "url": "https://spamassassin.apache.org/old/publiccorpus/20030228_hard_ham.tar.bz2",
+        "quarantine": false
+      },
+      {
+        "bytes": 1183768,
+        "label": "spam",
+        "rows": 500,
+        "sha256": "c08debc32413804949a866be45ef78195cec2cbafd1da744ed76cdb860589743",
+        "url": "https://spamassassin.apache.org/old/publiccorpus/20030228_spam.tar.bz2",
+        "quarantine": false
+      },
+      {
+        "bytes": 2059029,
+        "label": "spam",
+        "rows": 1396,
+        "sha256": "44280a0e28bf7645b2279e8e42659271ad82c6f40bf8d364dbda7f1df344a765",
+        "url": "https://spamassassin.apache.org/old/publiccorpus/20050311_spam_2.tar.bz2",
+        "quarantine": false
+      }
+    ]
+  }
+}
