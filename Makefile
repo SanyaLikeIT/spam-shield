@@ -60,3 +60,13 @@ tracking verify-storage:
 .PHONY: ingest-sms ingest-email ingest-toxicity
 ingest-sms ingest-email ingest-toxicity:
 	$(CPU) -m spamshield $@
+
+.PHONY: data audit audit-splits
+data:
+	$(CPU) -m spamshield ingest-sms $(if $(LOCAL_DATA),--local "$(LOCAL_DATA)/sms")
+	$(CPU) -m spamshield ingest-email $(if $(LOCAL_DATA),--local "$(LOCAL_DATA)/email")
+	$(CPU) -m spamshield ingest-toxicity $(if $(LOCAL_DATA),--local "$(LOCAL_DATA)/toxicity")
+	$(CPU) -m spamshield data
+
+audit audit-splits:
+	$(CPU) -m spamshield $@

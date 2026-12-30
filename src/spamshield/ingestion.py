@@ -31,7 +31,9 @@ def english_filter() -> Callable[[str], bool]:
     return accepts
 
 
-def log_ingest(base: Path, spec: Run, start: float, audit: dict[str, int]) -> dict[str, str | int]:
+def log_ingest(
+    base: Path, spec: Run, start: float, audit: dict[str, int], *, category: str = "sources"
+) -> dict[str, str | int]:
     report = Report(
         run=spec,
         device="cpu",
@@ -45,5 +47,5 @@ def log_ingest(base: Path, spec: Run, start: float, audit: dict[str, int]) -> di
     )
     record = log_report(base, report)
     save(base / "reports" / spec.key / (record + ".json"), report)
-    save(base / "sources" / spec.task / "run.json", spec)
+    save(base / category / spec.task / "run.json", spec)
     return {"run": spec.key, "mlflow": record, **audit}

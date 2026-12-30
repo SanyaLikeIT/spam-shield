@@ -47,3 +47,19 @@ Run `make ingest-toxicity`. For offline import, copy [toxicity.json](configs/sou
 [TextDetox](https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset) supplies 5,000 comments each in English, Spanish and German, balanced by the published binary toxic label. Its language partitions have no official train/test assignment. The OpenRAIL++ tag accompanies a compilation with different source terms and annotation guidelines. Keep the data and weights local. See the catalogue for attribution and limits on reuse.
 
 The English-only [ToxicChat 0124 test set](https://huggingface.co/datasets/lmsys/toxic-chat) has 5,083 user prompts and no normalized matches to these partitions. Use the supplied toxicity label for noncommercial evaluation, with no attempt to identify users. The [collection method](https://arxiv.org/abs/2310.17389) uses independently collected conversations and assisted annotation. Topic, prevalence and annotation differences limit comparisons to social media. String matching cannot rule out hidden translations.
+
+## Reproducible partitions
+
+`make data` obtains the sources, builds grouped splits and checks [their fixed digests](configs/splits.json). For an offline rebuild, use `make data LOCAL_DATA=/path/to/archives` with sms, email and toxicity subdirectories as described above. Run `make audit` for aggregate integrity counts and `make audit-splits` to repeat grouping and verify DVC restores, file digests and assignments.
+
+Group fingerprints use NFKC, case folding, whitespace normalization and contact and number masking. Connected components also link mail references, repeated long subjects or bodies and any explicit translation family IDs. These releases supply no translation IDs. Undocumented paraphrases and translations can escape detection. Mixed labels stay together. Exclude groups spanning tasks, conflicting official partitions and components larger than the greater of 50 rows and 1% of the task. Remove external members of groups shared with primary data.
+
+StratifiedGroupKFold balances language and label with seed 42. The first fold is test, the second is dev and the remaining three are train. Official holdouts stay external. A single pinned manifest per task covers the inputs and all assignments. Only train and dev are materialized for model code. The loader rejects test and external access in all development environments, including Kaggle.
+
+| Task | Train | Dev | Test | External |
+| --- | ---: | ---: | ---: | ---: |
+| SMS | 3,344 | 1,115 | 1,115 | 1,460 |
+| Email | 22,590 | 7,530 | 7,531 | 5,294 |
+| Toxicity | 9,000 | 3,000 | 3,000 | 5,083 |
+
+One broad email group accounted for 1,046 excluded messages. Another 15 external messages shared groups with primary mail. Each retained group belongs to one partition.
