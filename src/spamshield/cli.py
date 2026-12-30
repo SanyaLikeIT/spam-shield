@@ -23,6 +23,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("tracking")
     commands.add_parser("classical")
     commands.add_parser("calibrate")
+    bert = commands.add_parser("teacher")
+    bert.add_argument("--download", action="store_true")
+    bert.add_argument("--resume", action="store_true")
     mini = commands.add_parser("minilm")
     mini.add_argument("--download", action="store_true")
     lengths = commands.add_parser("lengths")
@@ -59,6 +62,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "teacher":
+            from .finetune import teacher
+
+            print(json.dumps(teacher(settings, args.resume, args.download)))
+            return 0
         if args.action == "minilm":
             from .minilm import run_all as run_minilm
 

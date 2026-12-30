@@ -16,8 +16,6 @@ make clean-generated
 
 For GPU work, run `make setup-cuda` and `make doctor`. The latter requires a compatible NVIDIA driver, CUDA-enabled PyTorch and a visible GPU. It verifies the placement and finiteness of inputs, weights, logits and gradients. Select the CUDA index and CPU thread budget in configs/runtime.toml.
 
-## Local provenance
-
 Run `make verify-storage` to push a synthetic payload through pipelines/dvc.yaml, restore it into an empty directory and check SHA-256 digests and the local MLflow record. `make tracking` serves MLflow on [loopback](http://127.0.0.1:5050).
 
 The default private store is ~/.local/share/spamshield. Set SPAMSHIELD_STORE to another private directory outside Git if needed. Its objects directory is the DVC remote. The index contains per-run DVC pointers, manifests and locks. Preserve both when moving experiments. Tracking uses SQLite and records identifiers and numerical measurements only. Fresh installations can run the synthetic check with an empty store.
@@ -97,3 +95,5 @@ Eight of ten grouped training folds supply gradients. One fold controls early st
 Right truncation at 128 tokens affected 4 of 3,344 training SMS with BERT or DistilBERT and 7 with RoBERTa. Email uses DistilBERT's 512-token limit to preserve more context. This still cut 2,778 of 22,590 emails. For XLM-R, raising the limit from 128 to 192 reduced truncated training comments from 71 to 11 of 9,000. Offline CI uses tiny random BERT and DistilBERT fixtures with a local vocabulary.
 
 Run `make minilm` for frozen CUDA embeddings with separate L2 logistic heads. English MiniLM uses 128 tokens for SMS and 256 for email. Multilingual MiniLM uses 128. On toxicity dev, mean language AP was 0.849 for MiniLM and 0.715 for character TF-IDF with English-only training, calibration and thresholds. With three-language supervision, character TF-IDF reached 0.929 and MiniLM reached 0.915 on the same groups.
+
+Run `make teacher` to fine-tune BERT on English SMS. Add `RESUME=1` after an interruption. The first epoch had the highest inner AP. On dev the selected model reached AP 0.9806, flagging 142 spam and 2 ham with 8 messages sent to review. The private cache stores raw teacher logits in `[ham, spam]` order for the 2,674 examples used to update weights.

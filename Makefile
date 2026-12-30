@@ -94,3 +94,7 @@ pilot: doctor
 .PHONY: minilm
 minilm: doctor
 	$(GPU) -m spamshield minilm --download
+
+.PHONY: teacher
+teacher: doctor
+	$(GPU) -m spamshield teacher --download $(if $(RESUME),--resume)
