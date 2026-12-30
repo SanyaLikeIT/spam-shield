@@ -1,0 +1,46 @@
+{
+  "uci": {
+    "task": "sms",
+    "name": "SMS Spam Collection",
+    "authors": "Tiago A. Almeida and José María Gómez Hidalgo",
+    "url": "https://archive.ics.uci.edu/dataset/228/sms+spam+collection",
+    "license": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+    "retrieved": "2026-12-29",
+    "revision": "v.1 (2011), DOI 10.24432/C5CC84",
+    "sha256": "1587ea43e58e82b14ff1f5425c88e17f8496bfcdb67a583dbff9eefaf9963ce3",
+    "format": "ZIP, UTF-8 lines with a single label field before the first tab",
+    "changes": ["Remove line endings and separate the label. Retain all other text, including tabs."],
+    "rows": 5574,
+    "purpose": "primary",
+    "labels": {"ham": 0, "spam": 1},
+    "download": "https://archive.ics.uci.edu/static/public/228/sms+spam+collection.zip",
+    "member": "SMSSpamCollection",
+    "member_sha256": "7d039a24a6083ed9ef0f806ebad56bbb976e3aeb8de05669173bfdc4996c239d",
+    "lineage": "English benchmark combining Grumbletext, NUS, Caroline Tag's thesis and SMS Spam Corpus v.0.1 Big. Volumes count actual records in the pinned file.",
+    "references": ["https://doi.org/10.24432/C5CC84", "https://doi.org/10.1145/2034691.2034742", "http://www.dt.fee.unicamp.br/~tiago/smsspamcollection/"]
+  },
+  "india": {
+    "task": "sms",
+    "name": "India Spam SMS Classification",
+    "authors": "JuniorAlive",
+    "url": "https://www.kaggle.com/datasets/junioralive/india-spam-sms-classification",
+    "license": "MIT (https://opensource.org/license/mit)",
+    "retrieved": "2026-12-29",
+    "revision": "1 (2024-09-06)",
+    "sha256": "fd30d5e135da4efe0d6433dec65fa5f4130d567e8ae7952afdee824dbadc69ec",
+    "format": "ZIP, UTF-8 CSV with Msg and Label columns",
+    "changes": ["Parse quoted CSV.", "Exclude normalized matches to UCI before English language identification.", "Retain only confident English detections. Preserve original message text."],
+    "rows": 2267,
+    "purpose": "external",
+    "labels": {"ham": 0, "spam": 1},
+    "download": "https://api.kaggle.com/v1/datasets/download/junioralive/india-spam-sms-classification?datasetVersionNumber=1",
+    "member": "spam_ham_india.csv",
+    "member_sha256": "e6a28126d1c4ec9d805a10cd89f2de2bb63650532102e9f35ab05c909c3a79f3",
+    "lineage": "The author reports anonymized Indian telecom messages with manual labels and invites voluntary contributions. The collection context differs from all four UCI sources. No per-message chain of custody or gold language annotations are available. Hidden reuse, code switching and label differences remain possible. Short or mixed-language messages may be underrepresented.",
+    "references": ["https://api.kaggle.com/v1/datasets/view/junioralive/india-spam-sms-classification"]
+  },
+  "rejected": [
+    {"url": "https://www.kaggle.com/datasets/uciml/sms-spam-collection-dataset", "reason": "A redistribution of the primary UCI collection."},
+    {"url": "https://huggingface.co/datasets/dbarbedillo/SMS_Spam_Multilingual_Collection_Dataset", "reason": "Translations of the SMS Spam Collection cannot establish independent English collection."}
+  ]
+}

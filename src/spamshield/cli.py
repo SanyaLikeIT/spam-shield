@@ -21,12 +21,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("clean-generated")
     commands.add_parser("verify-storage")
     commands.add_parser("tracking")
+    sms = commands.add_parser("ingest-sms")
+    sms.add_argument("--local", type=Path, help="Directory containing uci.zip and india.zip")
     args = parser.parse_args(argv)
     try:
         if args.action == "clean-generated":
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "ingest-sms":
+            from .sms import ingest
+
+            print(json.dumps(ingest(settings, args.local), sort_keys=True))
+            return 0
         if args.action in {"verify-storage", "tracking"}:
             from .tracking import serve, verify_stack
 
@@ -46,5 +53,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(result.decode().strip())
         return 0
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
+        if args.action == "ingest-sms" and not isinstance(error, RuntimeError):
+            print("SMS import failed. Check source files, digests and schema.", file=sys.stderr)
+            return 1
         print(f"Check failed ({type(error).__name__}): {error}", file=sys.stderr)
         return 1
