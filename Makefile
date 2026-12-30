@@ -98,3 +98,8 @@ minilm: doctor
 .PHONY: teacher
 teacher: doctor
 	$(GPU) -m spamshield teacher --download $(if $(RESUME),--resume)
+
+.PHONY: student student-sms student-email
+student: student-sms student-email
+student-sms student-email: doctor
+	$(GPU) -m spamshield student --task $(@:student-%=%) --download $(if $(RESUME),--resume)

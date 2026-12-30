@@ -21,6 +21,7 @@ class Cursor(Record):
     step: int = Field(ge=0)
     microbatch: int = Field(ge=1)
     best: Digest | None = None
+    design_sha: Digest | None = None
     curve: list[dict[str, float]] = []
     loss_sum: float = 0.0
     seconds: float = Field(default=0.0, ge=0)

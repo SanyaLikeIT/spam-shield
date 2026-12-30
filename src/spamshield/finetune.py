@@ -11,15 +11,17 @@ import numpy as np
 import torch
 from safetensors.torch import load_file
 
-from .backbones import BERT, tokenizer
+from .backbones import BERT, DISTIL, tokenizer
 from .batches import LENGTHS, encode
-from .calibration import Values, binary_scores
+from .calibration import Calibration, Policy, Values, binary_scores
 from .checkpoints import Cursor, verified
 from .classic import language_ap
+from .distil import boundary_check
 from .engine import Job, Plan, classifier, predict, prepare, train
 from .heldout import assess
+from .paired import initial_weights
 from .partitions import load_partition
-from .records import Report, atomic, canonical, save
+from .records import Report, Task, atomic, canonical, save
 from .settings import Execution
 from .targets import freeze
 from .tracking import log_report
@@ -54,9 +56,10 @@ def best_epoch(cursor: Cursor) -> int:
     return 1 + int(np.argmax([entry["ap"] for entry in cursor.curve]))
 
 
-def evaluate_checkpoint(job: Job, cursor: Cursor, folder: Path) -> dict[str, Any]:
+def evaluate_checkpoint(job: Job, cursor: Cursor, folder: Path, stage: str) -> dict[str, Any]:
     started = time.monotonic()
-    epoch = best_epoch(cursor)
+    peak_epoch = best_epoch(cursor)
+    epoch = cursor.epoch if job.plan.paired else peak_epoch
     assert cursor.best is not None
     best = verified(folder, cursor.best, ".safetensors")
     model = frozen(job, best)
@@ -67,6 +70,12 @@ def evaluate_checkpoint(job: Job, cursor: Cursor, folder: Path) -> dict[str, Any
         raise RuntimeError("Reloaded weights failed inner validation")
     task = job.run.task
     outputs: dict[str, tuple[Path, Kind]] = {"best.safetensors": (best, "model")}
+    if job.plan.paired:
+        if not cursor.design_sha:
+            raise ValueError("Missing paired experiment digest")
+        initial = initial_weights(folder, job, cursor.microbatch, cursor.step, cursor.design_sha)
+        outputs["initial.safetensors"] = (initial, "model")
+        outputs["design.json"] = (folder / "design.json", "configuration")
     size = 16
     targets = None
     if job.plan.name == BERT:
@@ -79,6 +88,18 @@ def evaluate_checkpoint(job: Job, cursor: Cursor, folder: Path) -> dict[str, Any
     scores = scores_for(model, job, encode(tok, calibration + dev, LENGTHS[task]), size)
     dev_x = scores[len(calibration) :]
     stats = assess(task, calibration, dev, scores[: len(calibration)], dev_x, job.run.seed)
+    parity = {}
+    if job.plan.name == DISTIL:
+        selected = stats["calibration"]["selected"]
+        method = stats["calibration"]["methods"][selected]
+        parity = boundary_check(
+            task,
+            best,
+            cursor.best,
+            job.device,
+            Calibration.model_validate(method["fit"]),
+            Policy.model_validate(stats["languages"]["en"]["policy"]),
+        )
     for filename, content in [
         ("curve.json", {**cursor.model_dump(exclude={"seconds"}), "selected_epoch": epoch}),
         ("comparison.json", stats),
@@ -88,7 +109,7 @@ def evaluate_checkpoint(job: Job, cursor: Cursor, folder: Path) -> dict[str, Any
         outputs[filename] = (folder / filename, "report")
     run = job.run.model_copy(
         update={
-            "stage": "teacher",
+            "stage": stage,
             "configuration": {
                 **job.run.configuration,
                 "training_key": job.run.key,
@@ -110,7 +131,9 @@ def evaluate_checkpoint(job: Job, cursor: Cursor, folder: Path) -> dict[str, Any
         parameters=run.configuration,
         metrics={
             "updates": float(cursor.step),
-            "best_epoch": float(epoch),
+            "best_epoch": float(peak_epoch),
+            "selected_epoch": float(epoch),
+            **parity,
             "train_seconds": cursor.seconds,
             "eval_seconds": elapsed,
             "parameters": float(sum(p.numel() for p in model.parameters())),
@@ -145,15 +168,17 @@ def evaluate_checkpoint(job: Job, cursor: Cursor, folder: Path) -> dict[str, Any
     }
 
 
-def teacher(settings: Execution, resume: bool, download: bool) -> dict[str, Any]:
-    plan = Plan(name=BERT, profile="research", epochs=3)
+def run_training(
+    settings: Execution, plan: Plan, stage: str, resume: bool, download: bool
+) -> dict[str, Any]:
     job = prepare(settings, plan, download)
     validate_store(storage())
-    folder = storage() / "training" / job.run.key / "teacher"
+    folder = storage() / "training" / job.run.key / stage
     print(
         json.dumps(
             {
-                "stage": "teacher",
+                "stage": stage,
+                "task": plan.task,
                 "training": job.run.key,
                 "rows": len(job.rows.train),
                 "updates_per_epoch": job.steps,
@@ -166,4 +191,22 @@ def teacher(settings: Execution, resume: bool, download: bool) -> dict[str, Any]
     cursor = train(job, folder, resume)
     gc.collect()
     torch.cuda.empty_cache()
-    return evaluate_checkpoint(job, cursor, folder)
+    return evaluate_checkpoint(job, cursor, folder, stage)
+
+
+def teacher(settings: Execution, resume: bool, download: bool) -> dict[str, Any]:
+    return run_training(
+        settings, Plan(name=BERT, profile="research", epochs=3), "teacher", resume, download
+    )
+
+
+def student(settings: Execution, task: Task, resume: bool, download: bool) -> dict[str, Any]:
+    plan = Plan(
+        name=DISTIL,
+        task=task,
+        profile="research",
+        epochs=2,
+        paired=task == "sms",
+        interval=100 if task == "sms" else 250,
+    )
+    return run_training(settings, plan, "student", resume, download)

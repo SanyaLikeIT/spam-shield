@@ -23,6 +23,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("tracking")
     commands.add_parser("classical")
     commands.add_parser("calibrate")
+    student = commands.add_parser("student")
+    student.add_argument("--task", choices=["sms", "email"], required=True)
+    student.add_argument("--download", action="store_true")
+    student.add_argument("--resume", action="store_true")
     bert = commands.add_parser("teacher")
     bert.add_argument("--download", action="store_true")
     bert.add_argument("--resume", action="store_true")
@@ -62,6 +66,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "student":
+            from .finetune import student as supervised
+
+            print(json.dumps(supervised(settings, args.task, args.resume, args.download)))
+            return 0
         if args.action == "teacher":
             from .finetune import teacher
 

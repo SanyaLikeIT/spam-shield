@@ -88,12 +88,12 @@ For spam, choose the dev threshold with highest recall among cutoffs yielding at
 
 ## CUDA experiments
 
-After data preparation, run `make lengths` and `make pilot`. They fetch missing [pinned files](configs/models.json) and verify their digests. The SMS pilot trains DistilBERT on up to 32 rows per class for two epochs. Use `make pilot RESUME=1` after interruption. For a full training fold run `.venv-cuda/bin/spamshield engine --profile research --task sms --epochs 3 --download`. Add `--resume` to restore the matching experiment. Keep private checkpoints on trusted local storage.
-
-Eight of ten grouped training folds supply gradients. One fold controls early stopping by mean language AP and one stays separate for calibration. FP16 training uses dynamic padding and accumulates eight microbatches of two. A CUDA memory failure triggers a retry with gradient checkpointing and 16 single examples per update.
+Run `make lengths` and `make pilot` to verify [pinned inputs](configs/models.json) and train DistilBERT on up to 32 SMS per class. Add `RESUME=1` to restore a matching private checkpoint. Eight of ten grouped folds supply gradients, one supports early stopping by mean language AP and one stays separate for calibration. FP16 training accumulates eight dynamically padded pairs. A CUDA memory failure triggers a retry with gradient checkpointing and 16 single examples per update.
 
 Right truncation at 128 tokens affected 4 of 3,344 training SMS with BERT or DistilBERT and 7 with RoBERTa. Email uses DistilBERT's 512-token limit to preserve more context. This still cut 2,778 of 22,590 emails. For XLM-R, raising the limit from 128 to 192 reduced truncated training comments from 71 to 11 of 9,000. Offline CI uses tiny random BERT and DistilBERT fixtures with a local vocabulary.
 
 Run `make minilm` for frozen CUDA embeddings with separate L2 logistic heads. English MiniLM uses 128 tokens for SMS and 256 for email. Multilingual MiniLM uses 128. On toxicity dev, mean language AP was 0.849 for MiniLM and 0.715 for character TF-IDF with English-only training, calibration and thresholds. With three-language supervision, character TF-IDF reached 0.929 and MiniLM reached 0.915 on the same groups.
 
 Run `make teacher` to fine-tune BERT on English SMS. Add `RESUME=1` after an interruption. The first epoch had the highest inner AP. On dev the selected model reached AP 0.9806, flagging 142 spam and 2 ham with 8 messages sent to review. The private cache stores raw teacher logits in `[ham, spam]` order for the 2,674 examples used to update weights.
+
+Run `make student` for independent supervised DistilBERT models or resume one domain with `make student-sms RESUME=1` or `make student-email RESUME=1`. The two-epoch SMS comparison fixes initial weights, tokenization and batch order for 336 updates. Dev AP reached 0.9843 for SMS and 0.9997 for email.

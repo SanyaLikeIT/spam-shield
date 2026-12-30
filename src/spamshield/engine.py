@@ -31,6 +31,7 @@ from .checkpoints import (
 )
 from .classic import language_ap
 from .diagnostics import probe, select_device
+from .paired import capture
 from .partitions import load_partition, serialize, split_key
 from .records import Record, Run, Task, code_hash, fingerprint, runtime_versions
 from .settings import Execution
@@ -47,6 +48,7 @@ class Plan(Record):
     microbatch: Literal[1, 2] = 2
     accumulation: int = Field(default=8, ge=1)
     interval: int = Field(default=100, ge=1)
+    paired: bool = False
 
     @property
     def effective(self) -> int:
@@ -57,6 +59,8 @@ class Plan(Record):
         allowed = {"sms": (BERT, DISTIL, ROBERTA), "email": (DISTIL,), "toxicity": (XLM,)}
         if self.name not in allowed[self.task]:
             raise ValueError("Unsupported task and backbone")
+        if self.paired and (self.task != "sms" or self.name != DISTIL):
+            raise ValueError("Only SMS DistilBERT runs support pairing")
         return self
 
 
@@ -108,7 +112,7 @@ def prepare(settings: Execution, plan: Plan, download: bool) -> Job:
             "deterministic": True,
             "optimizer": "AdamW",
             "schedule": "linear",
-            "selection": "mean_language_ap",
+            "selection": "fixed_budget" if plan.paired else "mean_language_ap",
             "effective_batch": plan.effective,
         },
         inputs={
@@ -206,12 +210,15 @@ class Trainer:
         seed_all(job.run.seed)
         self.job, self.folder = job, folder
         self.model = classifier(job, micro)
+        design_sha = None
+        if job.plan.paired and not resume:
+            design_sha = capture(folder, self.model, job, micro)
         self.optimizer = AdamW(self.model.parameters(), lr=job.plan.rate, foreach=False)
         self.scheduler = LambdaLR(
             self.optimizer, lambda n: max(0.0, 1 - n / (job.steps * job.plan.epochs))
         )
         self.scaler = GradScaler("cuda", init_scale=1024)
-        self.cursor = Cursor(epoch=0, offset=0, step=0, microbatch=micro)
+        self.cursor = Cursor(epoch=0, offset=0, step=0, microbatch=micro, design_sha=design_sha)
         if resume:
             cursor, state = restore_step(folder, job.run)
             self.model.load_state_dict(state["model"], strict=True)
@@ -305,7 +312,10 @@ class Trainer:
         ap = float(np.mean(list(per_language.values())))
         previous = [entry["ap"] for entry in c.curve]
         best = c.best
-        if not previous or ap > max(previous):
+        if job.plan.paired:
+            if c.epoch + 1 == job.plan.epochs:
+                best = best_weights(self.folder, self.model)
+        elif not previous or ap > max(previous):
             best = best_weights(self.folder, self.model)
         entry = {
             "step": float(c.step),
@@ -314,9 +324,9 @@ class Trainer:
             **{f"ap_{k}": v for k, v in per_language.items()},
         }
         history = previous + [ap]
-        stop = (
-            len(history) >= job.plan.epochs
-            or len(history) - 1 - history.index(max(history)) >= job.plan.patience
+        stop = len(history) >= job.plan.epochs or (
+            not job.plan.paired
+            and len(history) - 1 - history.index(max(history)) >= job.plan.patience
         )
         self.cursor = c.model_copy(
             update={
