@@ -1981,6 +1981,7 @@ source = { editable = "." }
 dependencies = [
     { name = "dvc" },
     { name = "lingua-language-detector" },
+    { name = "matplotlib" },
     { name = "mlflow" },
     { name = "numpy" },
     { name = "optuna" },
@@ -2014,6 +2015,7 @@ dev = [
 requires-dist = [
     { name = "dvc", specifier = ">=3.60,<4" },
     { name = "lingua-language-detector", specifier = ">=2.1,<3" },
+    { name = "matplotlib", specifier = ">=3.10,<3.12" },
     { name = "mlflow", specifier = ">=3.5,<4" },
     { name = "numpy", specifier = ">=2.1,<2.4" },
     { name = "optuna", specifier = ">=4.5,<5" },

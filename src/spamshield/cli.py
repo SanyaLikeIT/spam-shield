@@ -22,6 +22,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("verify-storage")
     commands.add_parser("tracking")
     commands.add_parser("classical")
+    commands.add_parser("calibrate")
     tune = commands.add_parser("tune")
     tune.add_argument("--task", choices=["sms", "email", "toxicity"])
     tune.add_argument(
@@ -51,6 +52,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             from .search import run_search
 
             run_search(settings.seed, args.task, args.stop_after)
+            return 0
+        if args.action == "calibrate":
+            from .decisions import run_all as run_calibration
+
+            run_calibration(settings)
             return 0
         if args.action == "classical":
             from .classic import run_all

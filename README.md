@@ -83,3 +83,9 @@ Run `make tune` to complete or resume [the Optuna grid](configs/search.json). Ea
 The fixed reference is LinearSVC with both feature blocks, C = 1, min_df = 2 and unmasked text. Compare one change at a time. Smoothing contrasts use MultinomialNB with alpha = 1 as their reference. Select by grouped AP, averaging languages equally for toxicity. Small gains from searching the same folds may reflect selection bias.
 
 Across the 12 trials per task, grouped AP reached 0.98455 with masked SMS, 0.99921 with balanced email class weights and 0.93241 with C = 0.25 for toxicity. All three used LinearSVC with both blocks. The corresponding changes from the fixed reference were +0.00112, +0.000008 and +0.00144.
+
+## Calibration and review
+
+`make calibrate` compares probability mappings on grouped out-of-fold training scores and chooses by cross-fitted Brier loss. SVM margins require Platt scaling. For binary logits, compare the ordinary sigmoid with Platt and temperature scaling. Local DVC reports include ten equal-width reliability bins, ECE, charts and sensitivity to omitting one dev fold.
+
+For spam, choose the dev threshold with highest recall among cutoffs yielding at least 30 flags and precision of at least 98%. Disable automatic flags if none qualifies. Use the highest review threshold up to the flag cutoff that captures at least 95% of positives in total. Ties at either threshold take the higher action. Toxicity uses review only, targeting 90% recall per language. With no dev positives, route all items to review. These are development targets with no guarantee on unseen inputs.

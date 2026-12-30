@@ -78,3 +78,7 @@ classical:
 .PHONY: tune
 tune:
 	$(CPU) -m spamshield tune
+
+.PHONY: calibrate
+calibrate:
+	$(CPU) -m spamshield calibrate
