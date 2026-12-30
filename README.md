@@ -39,3 +39,11 @@ The primary collection has six legitimate Enron sources and three added spam arc
 Only the subject and visible body enter the text field. The reader skips attachments and quoted history and filters source markers and contact details. Separate hashed references support thread grouping. The English screen uses the first 1,000 cleaned characters. Filters can miss obfuscated content or drop short replies. These historical collections still differ in topics, dates and senders.
 
 Before template grouping this leaves 38,697 primary messages (17,630 ham, 21,067 spam) and 5,309 external messages (3,536 ham, 1,773 spam), with zero byte matches to the retained primary archives.
+
+## Multilingual toxicity
+
+Run `make ingest-toxicity`. For offline import, copy [toxicity.json](configs/sources/toxicity.json) into a private directory with the three pinned Parquet files and the ToxicChat CSV using their original basenames. Run `.venv/bin/spamshield ingest-toxicity --local /path/to/archives`. Both paths verify the files against the catalogue and store receipts in local DVC.
+
+[TextDetox](https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset) supplies 5,000 comments each in English, Spanish and German, balanced by the published binary toxic label. Its language partitions have no official train/test assignment. The OpenRAIL++ tag accompanies a compilation with different source terms and annotation guidelines. Keep the data and weights local. See the catalogue for attribution and limits on reuse.
+
+The English-only [ToxicChat 0124 test set](https://huggingface.co/datasets/lmsys/toxic-chat) has 5,083 user prompts and no normalized matches to these partitions. Use the supplied toxicity label for noncommercial evaluation, with no attempt to identify users. The [collection method](https://arxiv.org/abs/2310.17389) uses independently collected conversations and assisted annotation. Topic, prevalence and annotation differences limit comparisons to social media. String matching cannot rule out hidden translations.

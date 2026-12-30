@@ -1,0 +1,113 @@
+{
+  "textdetox": {
+    "task": "toxicity",
+    "retrieved": "2026-12-30",
+    "labels": {
+      "non_toxic": 0,
+      "toxic": 1
+    },
+    "name": "Multilingual Toxicity Detection Dataset",
+    "authors": "Daryna Dementieva et al., TextDetox (PAN 2024 and 2025)",
+    "url": "https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset",
+    "license": "openrail++ (Open Rail++-M tag). The pinned card provides no separate use annex and no row-level rights mapping. Retain all upstream conditions. Limit this project to local research with no redistribution of texts or trained weights.",
+    "revision": "01907546324b0330d2d8b7669648cc18823323e5",
+    "sha256": "0f720841a0c1693b4e94b9b7595b1b3b81263b082482f8dc65cd747ac0042b7a",
+    "format": "Parquet with UTF-8 text and int64 toxic. Official splits are language codes.",
+    "changes": [
+      "Select en, es and de. Preserve the published binary toxic labels and original text. Do not infer labels from offensive or hate categories."
+    ],
+    "rows": 15000,
+    "purpose": "primary",
+    "files": [
+      {
+        "path": "data/en-00000-of-00001.parquet",
+        "sha256": "6891ad463c73b7591a86046ec79c3978bd62dcedeb7b8efc1a38f53bd5712b69",
+        "language": "en",
+        "split": "en",
+        "rows": 5000
+      },
+      {
+        "path": "data/es-00000-of-00001.parquet",
+        "sha256": "1a09e4483fc879c495ac58c891016097ae36ba6c34d16c72b76f13eaf14a0c06",
+        "language": "es",
+        "split": "es",
+        "rows": 5000
+      },
+      {
+        "path": "data/de-00000-of-00001.parquet",
+        "sha256": "47acf7a5d1f172d8b897a6963e4578162595509b38aff3f1b1d1527765ab93ff",
+        "language": "de",
+        "split": "de",
+        "rows": 5000
+      }
+    ],
+    "lineage": "Balanced multilingual compilation with no official train/dev/test assignments for these languages. Underlying annotation guidelines vary. The binary task measures the published construct within each language. Cross-language prevalence and severity are not directly comparable.",
+    "references": [
+      "https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset/blob/01907546324b0330d2d8b7669648cc18823323e5/README.md",
+      "https://huggingface.co/docs/hub/repositories-licenses",
+      "https://huggingface.co/blog/open_rail",
+      "https://pan.webis.de/clef24/pan24-web/text-detoxification.html"
+    ]
+  },
+  "toxicchat": {
+    "task": "toxicity",
+    "retrieved": "2026-12-30",
+    "labels": {
+      "non_toxic": 0,
+      "toxic": 1
+    },
+    "name": "ToxicChat 0124",
+    "authors": "Zi Lin, Zihan Wang, Yongqi Tong, Yangkun Wang, Yuxin Guo, Yujia Wang and Jingbo Shang (LMSYS)",
+    "url": "https://huggingface.co/datasets/lmsys/toxic-chat",
+    "license": "CC BY-NC 4.0. No user identification. Restrict to local noncommercial evaluation. Never redistribute private prompts or generate responses.",
+    "revision": "29df8e4dba60e1f4af4b4075c0705c5b313548a8",
+    "sha256": "6115d5c12eaba8db4e1a3b98a9ee5cbf364306ee0a229714c8951cb6df9b59a0",
+    "format": "UTF-8 CSV with user_input and binary toxicity. Official test split only.",
+    "changes": [
+      "Keep only the first user prompt as input. Preserve the binary toxicity target. Ignore model outputs, moderation scores and jailbreaking labels. Exclude normalized primary matches."
+    ],
+    "rows": 5083,
+    "purpose": "external",
+    "files": [
+      {
+        "path": "data/0124/toxic-chat_annotation_test.csv",
+        "sha256": "3c2e49889626f7738dca0a29bface0ba0a0595b2ffdd17f0e02f19df7c3c4c9b",
+        "language": "en",
+        "split": "test",
+        "rows": 5083
+      }
+    ],
+    "lineage": "Original Vicuna demo conversations selected for English, independent of the TextDetox comment sources. Neither a TextDetox translation nor a Jigsaw sample. Both tasks have a broad toxic vs non-toxic target. ToxicChat includes offensive, sexist, hateful and other unwanted content, uses human and assisted annotation and shifts the domain to user prompts. English only. Hidden reposts, translations or non-English fragments cannot be ruled out.",
+    "references": [
+      "https://huggingface.co/datasets/lmsys/toxic-chat/blob/29df8e4dba60e1f4af4b4075c0705c5b313548a8/README.md",
+      "https://arxiv.org/abs/2310.17389",
+      "https://creativecommons.org/licenses/by-nc/4.0/"
+    ]
+  },
+  "upstream": {
+    "en": {
+      "sources": [
+        "https://www.kaggle.com/competitions/jigsaw-toxic-comment-classification-challenge/data",
+        "https://www.kaggle.com/c/jigsaw-multilingual-toxic-comment-classification/data",
+        "https://github.com/unitaryai/detoxify"
+      ],
+      "terms": "Jigsaw annotations are CC0. Wikipedia text retains attribution and share-alike terms. The Unitary AI link describes Detoxify trained on Jigsaw. It does not establish additional rights to comments."
+    },
+    "es": {
+      "sources": [
+        "https://github.com/microsoft/Clandestino"
+      ],
+      "terms": "CLANDESTINO covers Spanish toxicity across locales for detection research. The repository lists MIT. Do not assume third-party posts are freely redistributable."
+    },
+    "de": {
+      "sources": [
+        "https://github.com/hdaSprachtechnologie/detox",
+        "https://aclanthology.org/2022.woah-1.14/",
+        "https://epub.oeaw.ac.at/0xc1aa5572_0x003a10d2.pdf",
+        "https://aclanthology.org/2021.germeval-1.1/",
+        "https://germeval2021toxic.github.io/SharedTask/"
+      ],
+      "terms": "DeTox (GPL-3.0 repository) requests citation of its 2022 paper. GermEval 2018 studied offensive language and GermEval 2021 includes a toxicity task. No blanket right to republish social media text was established. TextDetox supplies no per-row harmonization rules."
+    }
+  }
+}

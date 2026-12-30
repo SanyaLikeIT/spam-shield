@@ -27,12 +27,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     mail.add_argument(
         "--local", type=Path, help="Directory containing the 14 original mail archives"
     )
+    toxicity = commands.add_parser("ingest-toxicity")
+    toxicity.add_argument(
+        "--local",
+        type=Path,
+        help="Directory with toxicity.json, three Parquet files and the official external CSV",
+    )
     args = parser.parse_args(argv)
     try:
         if args.action == "clean-generated":
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "ingest-toxicity":
+            from .toxicity import ingest as ingest_toxicity
+
+            print(json.dumps(ingest_toxicity(settings, args.local), sort_keys=True))
+            return 0
         if args.action == "ingest-email":
             from .mail import ingest as ingest_mail
 

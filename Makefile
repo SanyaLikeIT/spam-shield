@@ -57,6 +57,6 @@ export DVC_NO_ANALYTICS := 1
 tracking verify-storage:
 	$(CPU) -m spamshield $@
 
-.PHONY: ingest-sms ingest-email
-ingest-sms ingest-email:
+.PHONY: ingest-sms ingest-email ingest-toxicity
+ingest-sms ingest-email ingest-toxicity:
 	$(CPU) -m spamshield $@
