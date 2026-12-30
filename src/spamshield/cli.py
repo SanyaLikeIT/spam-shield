@@ -23,6 +23,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("tracking")
     commands.add_parser("classical")
     commands.add_parser("calibrate")
+    mini = commands.add_parser("minilm")
+    mini.add_argument("--download", action="store_true")
     lengths = commands.add_parser("lengths")
     lengths.add_argument("--download", action="store_true")
     engine = commands.add_parser("engine")
@@ -57,6 +59,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "minilm":
+            from .minilm import run_all as run_minilm
+
+            run_minilm(settings, args.download)
+            return 0
         if args.action == "lengths":
             from .lengths import measure
 

@@ -90,3 +90,7 @@ lengths:
 
 pilot: doctor
 	$(GPU) -m spamshield engine --profile pilot --download $(if $(RESUME),--resume)
+
+.PHONY: minilm
+minilm: doctor
+	$(GPU) -m spamshield minilm --download

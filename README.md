@@ -1,6 +1,6 @@
 # SpamShield
 
-Local message classification experiments for Linux x86-64. The runtime has separate CPU and CUDA environments. The synthetic training check exercises a gradient update without reading a corpus.
+Local message classification experiments for Linux x86-64. The runtime has separate CPU and CUDA environments. The synthetic check writes the outcome of a gradient update to .generated/smoke.json. Cleanup preserves unrelated files and refuses symlinks.
 
 ## Quick start
 
@@ -15,8 +15,6 @@ make clean-generated
 ```
 
 For GPU work, run `make setup-cuda` and `make doctor`. The latter requires a compatible NVIDIA driver, CUDA-enabled PyTorch and a visible GPU. It verifies the placement and finiteness of inputs, weights, logits and gradients. Select the CUDA index and CPU thread budget in configs/runtime.toml.
-
-The synthetic check writes .generated/smoke.json. Cleanup preserves unrelated files and refuses symlinks.
 
 ## Local provenance
 
@@ -90,10 +88,12 @@ Across the 12 trials per task, grouped AP reached 0.98455 with masked SMS, 0.999
 
 For spam, choose the dev threshold with highest recall among cutoffs yielding at least 30 flags and precision of at least 98%. Disable automatic flags if none qualifies. Use the highest review threshold up to the flag cutoff that captures at least 95% of positives in total. Ties at either threshold take the higher action. Toxicity uses review only, targeting 90% recall per language. With no dev positives, route all items to review. These are development targets with no guarantee on unseen inputs.
 
-## CUDA training
+## CUDA experiments
 
 After data preparation, run `make lengths` and `make pilot`. They fetch missing [pinned files](configs/models.json) and verify their digests. The SMS pilot trains DistilBERT on up to 32 rows per class for two epochs. Use `make pilot RESUME=1` after interruption. For a full training fold run `.venv-cuda/bin/spamshield engine --profile research --task sms --epochs 3 --download`. Add `--resume` to restore the matching experiment. Keep private checkpoints on trusted local storage.
 
 Eight of ten grouped training folds supply gradients. One fold controls early stopping by mean language AP and one stays separate for calibration. FP16 training uses dynamic padding and accumulates eight microbatches of two. A CUDA memory failure triggers a retry with gradient checkpointing and 16 single examples per update.
 
 Right truncation at 128 tokens affected 4 of 3,344 training SMS with BERT or DistilBERT and 7 with RoBERTa. Email uses DistilBERT's 512-token limit to preserve more context. This still cut 2,778 of 22,590 emails. For XLM-R, raising the limit from 128 to 192 reduced truncated training comments from 71 to 11 of 9,000. Offline CI uses tiny random BERT and DistilBERT fixtures with a local vocabulary.
+
+Run `make minilm` for frozen CUDA embeddings with separate L2 logistic heads. English MiniLM uses 128 tokens for SMS and 256 for email. Multilingual MiniLM uses 128. On toxicity dev, mean language AP was 0.849 for MiniLM and 0.715 for character TF-IDF with English-only training, calibration and thresholds. With three-language supervision, character TF-IDF reached 0.929 and MiniLM reached 0.915 on the same groups.
