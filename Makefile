@@ -82,3 +82,11 @@ tune:
 .PHONY: calibrate
 calibrate:
 	$(CPU) -m spamshield calibrate
+
+export CUBLAS_WORKSPACE_CONFIG := :4096:8
+.PHONY: lengths pilot
+lengths:
+	$(CPU) -m spamshield lengths --download
+
+pilot: doctor
+	$(GPU) -m spamshield engine --profile pilot --download $(if $(RESUME),--resume)

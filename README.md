@@ -89,3 +89,11 @@ Across the 12 trials per task, grouped AP reached 0.98455 with masked SMS, 0.999
 `make calibrate` compares probability mappings on grouped out-of-fold training scores and chooses by cross-fitted Brier loss. SVM margins require Platt scaling. For binary logits, compare the ordinary sigmoid with Platt and temperature scaling. Local DVC reports include ten equal-width reliability bins, ECE, charts and sensitivity to omitting one dev fold.
 
 For spam, choose the dev threshold with highest recall among cutoffs yielding at least 30 flags and precision of at least 98%. Disable automatic flags if none qualifies. Use the highest review threshold up to the flag cutoff that captures at least 95% of positives in total. Ties at either threshold take the higher action. Toxicity uses review only, targeting 90% recall per language. With no dev positives, route all items to review. These are development targets with no guarantee on unseen inputs.
+
+## CUDA training
+
+After data preparation, run `make lengths` and `make pilot`. They fetch missing [pinned files](configs/models.json) and verify their digests. The SMS pilot trains DistilBERT on up to 32 rows per class for two epochs. Use `make pilot RESUME=1` after interruption. For a full training fold run `.venv-cuda/bin/spamshield engine --profile research --task sms --epochs 3 --download`. Add `--resume` to restore the matching experiment. Keep private checkpoints on trusted local storage.
+
+Eight of ten grouped training folds supply gradients. One fold controls early stopping by mean language AP and one stays separate for calibration. FP16 training uses dynamic padding and accumulates eight microbatches of two. A CUDA memory failure triggers a retry with gradient checkpointing and 16 single examples per update.
+
+Right truncation at 128 tokens affected 4 of 3,344 training SMS with BERT or DistilBERT and 7 with RoBERTa. Email uses DistilBERT's 512-token limit to preserve more context. This still cut 2,778 of 22,590 emails. For XLM-R, raising the limit from 128 to 192 reduced truncated training comments from 71 to 11 of 9,000. Offline CI uses tiny random BERT and DistilBERT fixtures with a local vocabulary.

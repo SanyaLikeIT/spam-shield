@@ -23,6 +23,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("tracking")
     commands.add_parser("classical")
     commands.add_parser("calibrate")
+    lengths = commands.add_parser("lengths")
+    lengths.add_argument("--download", action="store_true")
+    engine = commands.add_parser("engine")
+    engine.add_argument("--task", choices=["sms", "email", "toxicity"], default="sms")
+    engine.add_argument("--profile", choices=["pilot", "research"], required=True)
+    engine.add_argument("--epochs", type=int, choices=[1, 2, 3], default=2)
+    engine.add_argument("--attempt", choices=["control", "restart"], default="control")
+    engine.add_argument("--resume", action="store_true")
+    engine.add_argument("--download", action="store_true")
     tune = commands.add_parser("tune")
     tune.add_argument("--task", choices=["sms", "email", "toxicity"])
     tune.add_argument(
@@ -48,6 +57,28 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "lengths":
+            from .lengths import measure
+
+            measure(settings, args.download)
+            return 0
+        if args.action == "engine":
+            from .training import experiment
+
+            print(
+                json.dumps(
+                    experiment(
+                        settings,
+                        args.task,
+                        args.profile,
+                        args.epochs,
+                        args.attempt,
+                        args.resume,
+                        args.download,
+                    )
+                )
+            )
+            return 0
         if args.action == "tune":
             from .search import run_search
 
