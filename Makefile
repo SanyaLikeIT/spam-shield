@@ -74,3 +74,7 @@ audit audit-splits:
 .PHONY: classical
 classical:
 	$(CPU) -m spamshield classical
+
+.PHONY: tune
+tune:
+	$(CPU) -m spamshield tune

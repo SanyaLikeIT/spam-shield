@@ -1,0 +1,22 @@
+{
+  "sampler": "GridSampler",
+  "seed": 42,
+  "folds": 3,
+  "minimum_completed": {"sms": 12, "email": 12, "toxicity": 12},
+  "max_attempts": 15,
+  "reference": "svc_default",
+  "recipes": {
+    "svc_default": {"method": "svc"},
+    "svc_word_only": {"method": "svc", "view": "word"},
+    "svc_char_only": {"method": "svc", "view": "char"},
+    "svc_min_df_5": {"method": "svc", "min_df": 5},
+    "svc_masked": {"method": "svc", "masked": true},
+    "svc_balanced": {"method": "svc", "balanced": true},
+    "svc_c_low": {"method": "svc", "c": 0.25},
+    "svc_c_high": {"method": "svc", "c": 4.0},
+    "nb_default": {"method": "nb"},
+    "nb_smooth_low": {"method": "nb", "alpha": 0.1},
+    "nb_smooth_high": {"method": "nb", "alpha": 5.0},
+    "logistic_default": {"method": "logistic"}
+  }
+}

@@ -22,6 +22,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("verify-storage")
     commands.add_parser("tracking")
     commands.add_parser("classical")
+    tune = commands.add_parser("tune")
+    tune.add_argument("--task", choices=["sms", "email", "toxicity"])
+    tune.add_argument(
+        "--stop-after", type=int, help="Checkpoint after this many additional trials per task"
+    )
     sms = commands.add_parser("ingest-sms")
     sms.add_argument("--local", type=Path, help="Directory containing uci.zip and india.zip")
     mail = commands.add_parser("ingest-email")
@@ -42,6 +47,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "tune":
+            from .search import run_search
+
+            run_search(settings.seed, args.task, args.stop_after)
+            return 0
         if args.action == "classical":
             from .classic import run_all
 

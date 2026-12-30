@@ -1,6 +1,7 @@
 """Sparse text features, binary estimators and declarative model bundles."""
 
 import math
+import re
 import time
 import warnings
 from collections.abc import Iterator
@@ -40,10 +41,16 @@ class Options(Record):
     c: float = Field(default=1.0, gt=0)
     alpha: float = Field(default=1.0, gt=0)
     balanced: bool = False
+    masked: bool = False
 
 
-def _prepare(text: str, limit: int) -> str:
-    return text[:limit].lower()
+def _prepare(text: str, limit: int, masked: bool) -> str:
+    value = text[:limit].lower()
+    if masked:
+        value = re.sub(r"(?:https?://|www\.)\S+", " urltoken ", value)
+        value = re.sub(r"(?<!\S)\S+@\S+", " emailtoken ", value)
+        value = re.sub(r"\d+", " numbertoken ", value)
+    return value
 
 
 def vectorizer(
@@ -52,7 +59,7 @@ def vectorizer(
     return TfidfVectorizer(
         analyzer="word" if block == "word" else "char_wb",
         ngram_range=(1, 2) if block == "word" else (3, 5),
-        preprocessor=partial(_prepare, limit=options.max_chars),
+        preprocessor=partial(_prepare, limit=options.max_chars, masked=options.masked),
         lowercase=False,
         sublinear_tf=True,
         min_df=options.min_df,

@@ -75,3 +75,11 @@ After data preparation, run `make classical` on CPU. Three-fold validation stays
 | Toxicity | 0.9281 ± 0.0066 | 0.9335 | 436 | Character LinearSVC |
 
 AP means average precision, averaged equally across languages for toxicity. Grouped folds had zero shared validation rows. Fold dispersion describes variation across three folds. These internal estimates can be optimistic, especially for historical mail collected from different sources. Local DVC stores the comparisons, grouped out-of-fold margins and verified JSON models.
+
+## Bounded search
+
+Run `make tune` to complete or resume [the Optuna grid](configs/search.json). Each task needs 12 completed configurations on the same three grouped training folds with seed 42. A maximum of 15 attempts allows retries after interruptions. For a restart check run `.venv/bin/spamshield tune --task sms --stop-after 2` before the full search. The private studies directory holds SQLite state, verified out-of-fold scores and trial timings. Changes to the inputs, software, code or design start a separate study.
+
+The fixed reference is LinearSVC with both feature blocks, C = 1, min_df = 2 and unmasked text. Compare one change at a time. Smoothing contrasts use MultinomialNB with alpha = 1 as their reference. Select by grouped AP, averaging languages equally for toxicity. Small gains from searching the same folds may reflect selection bias.
+
+Across the 12 trials per task, grouped AP reached 0.98455 with masked SMS, 0.99921 with balanced email class weights and 0.93241 with C = 0.25 for toxicity. All three used LinearSVC with both blocks. The corresponding changes from the fixed reference were +0.00112, +0.000008 and +0.00144.
