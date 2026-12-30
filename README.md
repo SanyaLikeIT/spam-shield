@@ -63,3 +63,15 @@ StratifiedGroupKFold balances language and label with seed 42. The first fold is
 | Toxicity | 9,000 | 3,000 | 3,000 | 5,083 |
 
 One broad email group accounted for 1,046 excluded messages. Another 15 external messages shared groups with primary mail. Each retained group belongs to one partition.
+
+## Classical baselines
+
+After data preparation, run `make classical` on CPU. Three-fold validation stays inside train. Each fold learns sparse float32 TF-IDF features with at most 24,000 terms per block, shared only within that fold. Spam models use word 1–2 grams, character 3–5 grams within word boundaries, or both. Toxicity uses character features. The 4,096-character cap affected 1,050 of 22,590 training emails.
+
+| Task | Grouped AP ± fold SD | Row-random AP | Random validation rows sharing a training group | Selected by grouped AP |
+| --- | ---: | ---: | ---: | --- |
+| SMS | 0.9845 ± 0.0025 | 0.9871 | 359 | Character LinearSVC |
+| Email | 0.9992 ± 0.0002 | 0.9993 | 7,716 | Combined LinearSVC |
+| Toxicity | 0.9281 ± 0.0066 | 0.9335 | 436 | Character LinearSVC |
+
+AP means average precision, averaged equally across languages for toxicity. Grouped folds had zero shared validation rows. Fold dispersion describes variation across three folds. These internal estimates can be optimistic, especially for historical mail collected from different sources. Local DVC stores the comparisons, grouped out-of-fold margins and verified JSON models.

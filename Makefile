@@ -70,3 +70,7 @@ data:
 
 audit audit-splits:
 	$(CPU) -m spamshield $@
+
+.PHONY: classical
+classical:
+	$(CPU) -m spamshield classical

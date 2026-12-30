@@ -21,6 +21,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("clean-generated")
     commands.add_parser("verify-storage")
     commands.add_parser("tracking")
+    commands.add_parser("classical")
     sms = commands.add_parser("ingest-sms")
     sms.add_argument("--local", type=Path, help="Directory containing uci.zip and india.zip")
     mail = commands.add_parser("ingest-email")
@@ -41,6 +42,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "classical":
+            from .classic import run_all
+
+            run_all(settings)
+            return 0
         if args.action in {"data", "audit", "audit-splits"}:
             from .splits import audit
 
