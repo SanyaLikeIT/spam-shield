@@ -12,7 +12,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
 from .calibration import Values, calibrate, choose, evaluate, reliability
-from .classic import folds
+from .classic import folds, objective
 from .linear import load_bundle
 from .partitions import TASKS, Example, load_partition, split_key
 from .records import (
@@ -145,6 +145,7 @@ def research(task: Task, settings: Execution) -> dict[str, Any]:
                 or source.split != key
                 or source.seed != settings.seed
                 or source.stage != ("optuna" if section == "search" else "classical")
+                or source.configuration.get("objective", "ap") != objective(task)
                 or source.inputs["order"] != fingerprint([r.uid for r in train])
             ):
                 raise ValueError("Incompatible classifier source")

@@ -10,7 +10,7 @@ from statistics import mean, pstdev
 from typing import Any, Literal
 
 import numpy as np
-from sklearn.metrics import average_precision_score
+from sklearn.metrics import average_precision_score, f1_score
 from sklearn.model_selection import StratifiedKFold
 
 from .grouping import grouped_folds
@@ -34,6 +34,33 @@ from .vault import PROJECT, Kind, publish, storage, validate_store
 
 N_FOLDS = 3
 Scheme = Literal["grouped", "random"]
+Objective = Literal["ap", "macro_f1"]
+
+
+def objective(task: Task) -> Objective:
+    return "macro_f1" if task == "toxicity" else "ap"
+
+
+def macro_f1(y: list[int], scores: Scores) -> float:
+    # Preserve the native binary prediction, including class zero on tied margins.
+    return float(f1_score(y, scores > 0, labels=[0, 1], average="macro", zero_division=0))
+
+
+def fold_quality(rows: list[Example], scores: Scores) -> dict[str, Any]:
+    by_lang = language_ap(rows, scores)
+    labels: list[int] = [r.label for r in rows]
+    f1 = {}
+    for language in by_lang:
+        subset = [i for i, row in enumerate(rows) if row.language == language]
+        f1[language] = macro_f1([labels[i] for i in subset], scores[subset])
+    return {
+        "ap": mean(by_lang.values()),
+        "by_language": by_lang,
+        "pooled_ap": float(average_precision_score(labels, scores)),
+        "macro_f1": mean(f1.values()),
+        "macro_f1_by_language": f1,
+        "pooled_macro_f1": macro_f1(labels, scores),
+    }
 
 
 def folds(rows: list[Example], seed: int, scheme: Scheme) -> list[list[int]]:
@@ -94,11 +121,9 @@ def compare(
             scores = oof.setdefault(fit.name, [float("nan")] * len(rows))
             for i, score in zip(held, fit.scores, strict=True):
                 scores[i] = float(score)
-            by_lang = language_ap(valid, fit.scores)
             runs[fit.name].append(
                 {
-                    "ap": mean(by_lang.values()),
-                    "by_language": by_lang,
+                    **fold_quality(valid, fit.scores),
                     "columns": fit.width,
                     "iterations": fit.iterations,
                 }
@@ -108,14 +133,18 @@ def compare(
         raise ValueError("Incomplete OOF scores")
     models = {}
     for name, details in runs.items():
-        values = [float(f["ap"]) for f in details]
-        models[name] = {"mean_ap": mean(values), "sd_ap": pstdev(values), "folds": details}
+        summary: dict[str, Any] = {"folds": details}
+        for metric in ("ap", "macro_f1", "pooled_ap", "pooled_macro_f1"):
+            values = [float(f[metric]) for f in details]
+            summary[f"mean_{metric}"] = mean(values)
+            summary[f"sd_{metric}"] = pstdev(values)
+        models[name] = summary
     return {"models": models, "overlap": overlap, "fold_ids": fold_ids}, oof, dict(durations)
 
 
-def winner(grouped: dict[str, Any]) -> str:
+def winner(grouped: dict[str, Any], task: Task) -> str:
     models: dict[str, Any] = grouped["models"]
-    return min(models, key=lambda k: (-models[k]["mean_ap"], k))
+    return min(models, key=lambda k: (-models[k][f"mean_{objective(task)}"], k))
 
 
 def research(task: Task, settings: Execution) -> dict[str, Any]:
@@ -125,6 +154,7 @@ def research(task: Task, settings: Execution) -> dict[str, Any]:
     rows = load_partition(task, "train", "research")
     key = split_key(task)
     options = Options()
+    metric = objective(task)
     views: tuple[View, ...] = ("char",) if task == "toxicity" else VIEWS
     order = fingerprint([r.uid for r in rows])
     run = Run(
@@ -136,6 +166,7 @@ def research(task: Task, settings: Execution) -> dict[str, Any]:
         software=runtime_versions(),
         configuration={
             "options": options.model_dump(),
+            "objective": metric,
             "folds": N_FOLDS,
             "views": list(views),
             "methods": list(METHODS),
@@ -159,14 +190,16 @@ def research(task: Task, settings: Execution) -> dict[str, Any]:
             results[scheme] = stats
             for name, detail in stats["models"].items():
                 metrics[f"{scheme}.{name}.ap"] = detail["mean_ap"]
-                metrics[f"{scheme}.{name}.sd"] = detail["sd_ap"]
+                metrics[f"{scheme}.{name}.macro_f1"] = detail["mean_macro_f1"]
+                metrics[f"{scheme}.{name}.sd"] = detail[f"sd_{metric}"]
                 metrics[f"{scheme}.{name}.fit_seconds"] = timings[name]
             metrics[f"{scheme}.overlap_rows"] = float(sum(o["rows"] for o in stats["overlap"]))
             if scheme == "grouped":
                 path = folder / "oof.json"
                 atomic(path, canonical({"order": order, "scores": scores}) + b"\n")
                 files[path.name] = (path, "report")
-        selected = winner(results["grouped"])
+        results["objective"] = metric
+        selected = winner(results["grouped"], task)
         results["selected"] = selected
         results["refits"] = {}
         probe = rows[:64]
@@ -212,9 +245,10 @@ def research(task: Task, settings: Execution) -> dict[str, Any]:
         "run": run.key,
         "mlflow": record,
         "selected": selected,
-        "grouped": results["grouped"]["models"][selected]["mean_ap"],
-        "sd": results["grouped"]["models"][selected]["sd_ap"],
-        "random": results["random"]["models"][selected]["mean_ap"],
+        "objective": metric,
+        "grouped": results["grouped"]["models"][selected][f"mean_{metric}"],
+        "sd": results["grouped"]["models"][selected][f"sd_{metric}"],
+        "random": results["random"]["models"][selected][f"mean_{metric}"],
         "random_overlap": metrics["random.overlap_rows"],
         "truncated": results["truncated"],
         "wall_seconds": report.wall_seconds,

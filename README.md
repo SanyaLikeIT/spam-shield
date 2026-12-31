@@ -64,19 +64,19 @@ One broad email group accounted for 1,046 excluded messages. Another 15 external
 
 After data preparation, run `make classical` on CPU. Three-fold validation stays inside train. Each fold learns sparse float32 TF-IDF features with at most 24,000 terms per block, shared only within that fold. Spam models use word 1–2 grams, character 3–5 grams within word boundaries, or both. Toxicity uses character features. The 4,096-character cap affected 1,050 of 22,590 training emails.
 
-| Task | Grouped AP ± fold SD | Row-random AP | Random validation rows sharing a training group | Selected by grouped AP |
+| Task and metric | Grouped mean ± fold SD | Row-random mean | Random validation rows sharing a training group | Grouped winner |
 | --- | ---: | ---: | ---: | --- |
-| SMS | 0.9845 ± 0.0025 | 0.9871 | 359 | Character LinearSVC |
-| Email | 0.9992 ± 0.0002 | 0.9993 | 7,716 | Combined LinearSVC |
-| Toxicity | 0.9281 ± 0.0066 | 0.9335 | 436 | Character LinearSVC |
+| SMS AP | 0.9845 ± 0.0025 | 0.9871 | 359 | Character LinearSVC |
+| Email AP | 0.9992 ± 0.0002 | 0.9993 | 7,716 | Combined LinearSVC |
+| Toxicity macro-F1 | 0.8507 ± 0.0086 | 0.8548 | 436 | Character LinearSVC |
 
-AP means average precision, averaged equally across languages for toxicity. Grouped folds had zero shared validation rows. Fold dispersion describes variation across three folds. These internal estimates can be optimistic, especially for historical mail collected from different sources. Local DVC stores the comparisons, grouped out-of-fold margins and verified JSON models.
+Spam selection uses average precision (AP). Toxicity uses the unweighted language mean of two-class macro-F1 at the native decision boundary in each fold. A tied margin selects class zero. Grouped folds had zero shared validation rows. Fold dispersion describes variation across three folds. These internal estimates can be optimistic, especially for historical mail collected from different sources. Local DVC stores the comparisons, grouped out-of-fold margins and verified JSON models.
 
 Run `make tune` to complete or resume [the Optuna grid](configs/search.json). Each task needs 12 completed configurations on the same three grouped training folds with seed 42. A maximum of 15 attempts allows retries after interruptions. For a restart check run `.venv/bin/spamshield tune --task sms --stop-after 2` before the full search. The private studies directory holds SQLite state, verified out-of-fold scores and trial timings. Changes to the inputs, software, code or design start a separate study.
 
-The fixed reference is LinearSVC with both feature blocks, C = 1, min_df = 2 and unmasked text. Compare one change at a time. Smoothing contrasts use MultinomialNB with alpha = 1 as their reference. Select by grouped AP, averaging languages equally for toxicity. Small gains from searching the same folds may reflect selection bias.
+The fixed reference is LinearSVC with both feature blocks, C = 1, min_df = 2 and unmasked text. Compare one change at a time. Smoothing contrasts use MultinomialNB with alpha = 1 as their reference. The search and paired fold differences use the same task metrics as the grouped baselines. Small gains from searching the same folds may reflect selection bias.
 
-Across the 12 trials per task, grouped AP reached 0.98455 with masked SMS, 0.99921 with balanced email class weights and 0.93241 with C = 0.25 for toxicity. All three used LinearSVC with both blocks. The corresponding changes from the fixed reference were +0.00112, +0.000008 and +0.00144.
+Across the 12 trials per task, grouped AP reached 0.98455 with masked SMS (+0.00112) and 0.99921 with balanced email class weights (+0.000008). Toxicity reached mean macro-F1 of 0.85248 (+0.00168) at C = 0.25, with AP of 0.93241. All three used LinearSVC with both blocks. Changes are relative to the fixed reference.
 
 `make calibrate` compares probability mappings on grouped out-of-fold training scores and chooses by cross-fitted Brier loss. SVM margins require Platt scaling. For binary logits, compare the ordinary sigmoid with Platt and temperature scaling. Local DVC reports include ten equal-width reliability bins, ECE, charts and sensitivity to omitting one dev fold.
 

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from scipy.sparse import csr_matrix
 
-from spamshield.classic import compare, language_ap, winner
+from spamshield.classic import compare, fold_quality, language_ap, winner
 from spamshield.linear import (
     METHODS,
     VIEWS,
@@ -98,8 +98,8 @@ def test_cv_overlap_reproducibility_and_selection() -> None:
     assert sum(o["rows"] for o in grouped["overlap"]) == 0
     assert sum(o["rows"] for o in random["overlap"]) > 0
     assert all(len(s) == len(rows) for s in scores.values())
-    assert winner(grouped) != "word_dummy"
-    assert grouped["models"][winner(grouped)]["mean_ap"] == 1.0
+    assert winner(grouped, "sms") != "word_dummy"
+    assert grouped["models"][winner(grouped, "sms")]["mean_ap"] == 1.0
 
 
 def test_language_specific_scores() -> None:
@@ -115,3 +115,23 @@ def test_language_specific_scores() -> None:
         language_ap(rows[:-1], scores[:-1])
     with pytest.raises(ValueError, match="aligned"):
         language_ap(rows, scores[:1])
+
+
+def test_language_mean_macro_f1_drives_toxicity_selection_only() -> None:
+    rows = [sample(i) for i in range(4)] + [
+        sample(i).model_copy(update={"language": "es"}) for i in (4, 6)
+    ]
+    # English is perfect. Both Spanish predictions tie at zero and select class zero.
+    quality = fold_quality(rows, np.array([-1.0, -0.5, 0.5, 1.0, 0.0, 0.0]))
+    assert quality["macro_f1_by_language"]["es"] == pytest.approx(1 / 3)
+    assert quality["macro_f1_by_language"]["en"] == 1
+    assert quality["macro_f1"] == pytest.approx(2 / 3)
+    assert quality["pooled_macro_f1"] != pytest.approx(quality["macro_f1"])
+    ranking = {
+        "models": {
+            "ap_leader": {"mean_ap": 0.9, "mean_macro_f1": 0.5},
+            "f1_leader": {"mean_ap": 0.7, "mean_macro_f1": 0.8},
+        }
+    }
+    assert winner(ranking, "toxicity") == "f1_leader"
+    assert winner(ranking, "sms") == winner(ranking, "email") == "ap_leader"

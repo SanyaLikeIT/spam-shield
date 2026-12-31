@@ -14,7 +14,7 @@ import optuna
 from optuna.trial import TrialState
 from pydantic import Field, model_validator
 
-from .classic import N_FOLDS, compare, folds
+from .classic import N_FOLDS, Objective, compare, folds, objective
 from .linear import Method, Options, View, export, fit_views, load_bundle
 from .partitions import TASKS, Example, load_partition, split_key
 from .records import (
@@ -89,7 +89,12 @@ def _entry(trial: optuna.trial.FrozenTrial) -> dict[str, Any]:
 
 
 def _trial(
-    trial: optuna.Trial, design: Design, rows: list[Example], directory: Path, expected: str
+    trial: optuna.Trial,
+    design: Design,
+    rows: list[Example],
+    directory: Path,
+    expected: str,
+    metric: Objective,
 ) -> float:
     name = trial.suggest_categorical("recipe", list(design.recipes))
     recipe = design.recipes[name]
@@ -121,14 +126,21 @@ def _trial(
         trial.set_user_attr("model", detail)
         trial.set_user_attr("fit_seconds", timings[recipe.model])
         trial.set_user_attr("stop", "all_folds_complete")
-        return float(detail["mean_ap"])
+        trial.set_user_attr("objective", metric)
+        return float(detail[f"mean_{metric}"])
     except (Exception, KeyboardInterrupt) as error:
         trial.set_user_attr("stop", type(error).__name__)
         raise
 
 
 def optimize(
-    directory: Path, design: Design, rows: list[Example], key: str, *, limit: int | None = None
+    directory: Path,
+    design: Design,
+    rows: list[Example],
+    key: str,
+    *,
+    task: Task,
+    limit: int | None = None,
 ) -> optuna.Study:
     """The caller holds the exclusive study lock for the entire search."""
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -139,7 +151,8 @@ def optimize(
         storage=uri, study_name=key, sampler=sampler, direction="maximize", load_if_exists=True
     )
     expected = fold_digest(rows, design.seed)
-    contract = fingerprint([key, design.model_dump(), expected])
+    metric = objective(task)
+    contract = fingerprint([key, design.model_dump(), expected, task, metric])
     if study.user_attrs.get("contract") != contract:
         if study.trials or study.user_attrs:
             raise ValueError("Study contract changed")
@@ -158,6 +171,8 @@ def optimize(
             if (
                 name not in design.recipes
                 or t.user_attrs["folds"] != expected
+                or t.user_attrs["objective"] != metric
+                or t.value != t.user_attrs["model"][f"mean_{metric}"]
                 or sha(directory / f"{name}.json") != t.user_attrs["oof"]
             ):
                 raise ValueError("Incompatible trial artifact")
@@ -177,18 +192,20 @@ def optimize(
             t.state == TrialState.WAITING for t in history
         ):
             study.enqueue_trial({"recipe": remaining[0]})
-        study.optimize(lambda t: _trial(t, design, rows, directory, expected), n_trials=1, n_jobs=1)
+        study.optimize(
+            lambda t: _trial(t, design, rows, directory, expected, metric), n_trials=1, n_jobs=1
+        )
         budget += 1
     return study
 
 
-def _contrasts(details: dict[str, Any], baseline: str) -> dict[str, Any]:
+def _contrasts(details: dict[str, Any], baseline: str, metric: Objective) -> dict[str, Any]:
     estimates = {}
     for name in details:
         reference = "nb_default" if name.startswith("nb_smooth") else baseline
         left = details[name]["folds"]
         right = details[reference]["folds"]
-        deltas = [a["ap"] - b["ap"] for a, b in zip(left, right, strict=True)]
+        deltas = [a[metric] - b[metric] for a, b in zip(left, right, strict=True)]
         estimates[name] = {
             "reference": reference,
             "fold_deltas": deltas,
@@ -213,12 +230,14 @@ def _complete(
     }
     if set(details) != set(design.recipes) or len(details) != design.minimum_completed[run.task]:
         raise RuntimeError("Incomplete search")
-    selected = min(details, key=lambda n: (-details[n]["mean_ap"], n != design.reference, n))
+    metric = objective(run.task)
+    selected = min(details, key=lambda n: (-details[n][f"mean_{metric}"], n != design.reference, n))
     recipe = design.recipes[selected]
     result = {
         "selected": selected,
         "models": details,
-        "contrasts": _contrasts(details, design.reference),
+        "objective": metric,
+        "contrasts": _contrasts(details, design.reference, metric),
         "folds": run.inputs["folds"],
         "stop": "grid_complete",
     }
@@ -259,7 +278,8 @@ def _complete(
         metrics[f"seconds.{t.number}"] = t.duration.total_seconds() if t.duration else None
     for name, stats in details.items():
         metrics[f"ap.{name}"] = stats["mean_ap"]
-        metrics[f"sd.{name}"] = stats["sd_ap"]
+        metrics[f"macro_f1.{name}"] = stats["mean_macro_f1"]
+        metrics[f"sd.{name}"] = stats[f"sd_{metric}"]
         metrics[f"delta.{name}"] = result["contrasts"][name]["mean_delta"]
     report = Report(
         run=run,
@@ -288,7 +308,9 @@ def _complete(
         "previous": previous,
         "selected": selected,
         "grouped_ap": details[selected]["mean_ap"],
-        "baseline": details[design.reference]["mean_ap"],
+        "objective": metric,
+        "grouped_macro_f1": details[selected]["mean_macro_f1"],
+        "baseline": details[design.reference][f"mean_{metric}"],
         "delta": {n: round(v["mean_delta"], 6) for n, v in result["contrasts"].items()},
     }
 
@@ -310,6 +332,7 @@ def search(task: Task, seed: int, limit: int | None = None) -> dict[str, Any]:
         software=runtime_versions(),
         configuration={
             "grid": sha(GRID),
+            "objective": objective(task),
             "minimum": design.minimum_completed[task],
             "sampler": design.sampler,
         },
@@ -326,7 +349,7 @@ def search(task: Task, seed: int, limit: int | None = None) -> dict[str, Any]:
         if db.exists():
             existing = optuna.load_study(storage="sqlite:///" + str(db), study_name=run.key)
             previous = len(existing.get_trials(states=(TrialState.COMPLETE,)))
-        study = optimize(directory, design, rows, run.key, limit=limit)
+        study = optimize(directory, design, rows, run.key, task=task, limit=limit)
         if study.user_attrs["stop"] == "checkpoint":
             return {
                 "task": task,

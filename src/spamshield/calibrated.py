@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from .calibration import Calibration, Policy, Values
+from .classic import objective
 from .linear import Bundle, load_bundle
 from .partitions import split_key
 from .records import Receipt, Run, Task, fingerprint
@@ -52,6 +53,7 @@ class Calibrated:
         models = [a for a in receipt.artifacts if a.kind == "model" and Path(a.name).stem == name]
         if (
             run.inputs[section] != source.key
+            or source.configuration.get("objective", "ap") != objective(task)
             or run.inputs[section + "_receipt"] != fingerprint(receipt.model_dump())
             or len(models) != 1
         ):
