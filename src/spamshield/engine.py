@@ -90,7 +90,9 @@ class Job:
         return math.ceil(len(self.rows.train) / self.plan.effective)
 
 
-def prepare(settings: Execution, plan: Plan, download: bool) -> Job:
+def prepare(settings: Execution, plan: Plan, download: bool, *, english_only: bool = False) -> Job:
+    if english_only and plan.task != "toxicity":
+        raise ValueError("English-only transfer is specific to toxicity")
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     info = probe("cuda", settings)
     device = select_device("cuda", settings.cuda_index)
@@ -100,6 +102,8 @@ def prepare(settings: Execution, plan: Plan, download: bool) -> Job:
         settings.seed,
         pilot=plan.profile == "pilot",
     )
+    if english_only:
+        rows = rows.english()
     path = snapshot(plan.name, download=download)
     tok = tokenizer(plan.name)
     length = LENGTHS[plan.task]
@@ -124,6 +128,7 @@ def prepare(settings: Execution, plan: Plan, download: bool) -> Job:
             "schedule": "linear",
             "selection": "fixed_budget" if plan.paired else "mean_language_ap",
             "effective_batch": plan.effective,
+            "english_only": english_only,
         },
         inputs={
             "backbone": fingerprint(spec.model_dump()),

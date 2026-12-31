@@ -21,6 +21,15 @@ class Inner:
     validation: list[Example]
     calibration: list[Example]
 
+    def english(self) -> "Inner":
+        selected = [
+            [r for r in part if r.language == "en"]
+            for part in (self.train, self.validation, self.calibration)
+        ]
+        if any({r.label for r in part} != {0, 1} for part in selected):
+            raise ValueError("English subsets require both classes")
+        return Inner(*selected)
+
 
 def _sample(rows: list[Example], count: int, seed: int) -> list[Example]:
     strata: dict[tuple[str, int], list[Example]] = defaultdict(list)

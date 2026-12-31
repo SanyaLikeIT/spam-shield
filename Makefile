@@ -111,3 +111,11 @@ distill: doctor
 .PHONY: roberta
 roberta: doctor
 	$(GPU) -m spamshield roberta --download $(if $(RESUME),--resume)
+
+.PHONY: xlm xlm-english xlm-pooled xlm-compare
+.NOTPARALLEL: xlm student
+xlm: xlm-english xlm-pooled xlm-compare
+xlm-english xlm-pooled: doctor
+	$(GPU) -m spamshield xlm --mode $(@:xlm-%=%) --download $(if $(RESUME),--resume)
+xlm-compare: doctor
+	$(GPU) -m spamshield xlm --mode compare

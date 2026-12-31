@@ -78,8 +78,6 @@ The fixed reference is LinearSVC with both feature blocks, C = 1, min_df = 2 and
 
 Across the 12 trials per task, grouped AP reached 0.98455 with masked SMS, 0.99921 with balanced email class weights and 0.93241 with C = 0.25 for toxicity. All three used LinearSVC with both blocks. The corresponding changes from the fixed reference were +0.00112, +0.000008 and +0.00144.
 
-## Calibration and review
-
 `make calibrate` compares probability mappings on grouped out-of-fold training scores and chooses by cross-fitted Brier loss. SVM margins require Platt scaling. For binary logits, compare the ordinary sigmoid with Platt and temperature scaling. Local DVC reports include ten equal-width reliability bins, ECE, charts and sensitivity to omitting one dev fold.
 
 For spam, choose the dev threshold with highest recall among cutoffs yielding at least 30 flags and precision of at least 98%. Disable automatic flags if none qualifies. Use the highest review threshold up to the flag cutoff that captures at least 95% of positives in total. Ties at either threshold take the higher action. Toxicity uses review only, targeting 90% recall per language. With no dev positives, route all items to review. These are development targets with no guarantee on unseen inputs.
@@ -97,3 +95,5 @@ Run `make teacher`, `make student`, `make distill` and `make roberta` in order. 
 On SMS dev, RoBERTa reached AP 0.9884, followed by supervised DistilBERT (0.9843), distilled DistilBERT (0.9814) and BERT (0.9806). RoBERTa flagged 142 spam and 2 ham. Reducing its token limit from 128 to 64 changed one decision. Training took 98.9 seconds on an RTX 4060 Laptop versus 48.6 seconds for supervised DistilBERT.
 
 The independent email student reached dev AP 0.9997. Resume one domain with `make student-sms RESUME=1` or `make student-email RESUME=1`.
+
+Run `make xlm` to fit XLM-R and replay both checkpoints. On the same toxicity dev groups, mean language AP was 0.890 with English-only training and 0.963 with three-language supervision (0.986 English, 0.945 Spanish, 0.958 German). The latter used 7,200 training examples and 900 updates versus 2,400 and 300 for English transfer.

@@ -23,6 +23,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("tracking")
     commands.add_parser("classical")
     commands.add_parser("calibrate")
+    xlm = commands.add_parser("xlm")
+    xlm.add_argument("--mode", choices=["english", "pooled", "compare"], required=True)
+    xlm.add_argument("--download", action="store_true")
+    xlm.add_argument("--resume", action="store_true")
     roberta = commands.add_parser("roberta")
     roberta.add_argument("--download", action="store_true")
     roberta.add_argument("--resume", action="store_true")
@@ -72,6 +76,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "xlm":
+            from .multilingual import compare, train_xlm
+
+            result_xlm = (
+                compare(settings)
+                if args.mode == "compare"
+                else train_xlm(settings, args.mode, args.resume, args.download)
+            )
+            print(json.dumps(result_xlm))
+            return 0
         if args.action == "roberta":
             from .roberta import roberta as run_roberta
 

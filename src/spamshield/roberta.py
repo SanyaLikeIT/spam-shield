@@ -63,13 +63,14 @@ def measurements(run: Run) -> tuple[str, dict[str, float | None]]:
 def sensitivity(model: Transformer, rows: list[Example], baseline: Values) -> dict[str, Any]:
     y = np.asarray([r.label for r in rows], dtype=np.float64)
     original = model.calibration.predict(baseline)
-    decisions = [model.policy.decide(float(p)) for p in original]
+    decisions = [model.policy_for("en").decide(float(p)) for p in original]
     results = {}
     for length in LIMITS:
         margins = model.score(rows, length)
         prob = model.calibration.predict(margins)
         changed = sum(
-            model.policy.decide(float(p)) != d for p, d in zip(prob, decisions, strict=True)
+            model.policy_for("en").decide(float(p)) != d
+            for p, d in zip(prob, decisions, strict=True)
         )
         if length == model.limit:
             np.testing.assert_allclose(margins, baseline, atol=2e-5, rtol=2e-5)
@@ -80,7 +81,7 @@ def sensitivity(model: Transformer, rows: list[Example], baseline: Values) -> di
             "changed_decisions": changed,
             "mean_probability_change": float(np.abs(prob - original).mean()),
             "brier": reliability(y, prob)["brier"],
-            "flags": evaluate(model.policy, y, prob)["flags"],
+            "flags": evaluate(model.policy_for("en"), y, prob)["flags"],
         }
     return results
 

@@ -85,9 +85,21 @@ def evaluate_checkpoint(job: Job, cursor: Cursor, folder: Path, stage: str) -> d
     dev = load_partition(task, "dev", job.plan.profile)
     tok = tokenizer(job.plan.name)
     calibration = job.rows.calibration
-    scores = scores_for(model, job, encode(tok, calibration + dev, LENGTHS[task]), size)
-    dev_x = scores[len(calibration) :]
-    stats = assess(task, calibration, dev, scores[: len(calibration)], dev_x, job.run.seed)
+    if task == "toxicity":
+        calibration_x = scores_for(model, job, encode(tok, calibration, LENGTHS[task]), size)
+        dev_x = scores_for(model, job, encode(tok, dev, LENGTHS[task]), size)
+    else:
+        scores = scores_for(model, job, encode(tok, calibration + dev, LENGTHS[task]), size)
+        calibration_x, dev_x = scores[: len(calibration)], scores[len(calibration) :]
+    stats = assess(
+        task,
+        calibration,
+        dev,
+        calibration_x,
+        dev_x,
+        job.run.seed,
+        english_only=job.run.configuration.get("english_only") is True,
+    )
     parity = {}
     if job.plan.name == DISTIL:
         selected = stats["calibration"]["selected"]

@@ -8,7 +8,7 @@ from typing import Any
 import torch
 from safetensors.torch import load_file
 
-from .backbones import BERT, DISTIL, ROBERTA, snapshot, specification, tokenizer
+from .backbones import BERT, DISTIL, ROBERTA, XLM, snapshot, specification, tokenizer
 from .batches import encode
 from .calibration import Calibration, Policy, Values, binary_scores
 from .engine import predict, require_cuda
@@ -16,6 +16,38 @@ from .partitions import Example, split_key
 from .records import Receipt, Run, Task, fingerprint, sha
 
 NAMES = {"teacher": BERT, "student": DISTIL, "distilled": DISTIL, "roberta": ROBERTA}
+MULTILINGUAL = {"xlm_english": XLM, "xlm_pooled": XLM}
+
+
+def languages(task: Task) -> tuple[str, ...]:
+    if task == "toxicity":
+        return ("en", "es", "de")
+    if task in ("sms", "email"):
+        return ("en",)
+    raise ValueError("Unknown task")
+
+
+def label_order(name: str) -> list[str]:
+    return ["non_toxic", "toxic"] if name == XLM else ["ham", "spam"]
+
+
+def language_policies(run: Run, stats: dict[str, Any]) -> dict[str, Policy]:
+    table = stats["languages"]
+    if set(table) != set(languages(run.task)):
+        raise ValueError("Missing or unexpected policy language")
+    result = {}
+    for language, entry in table.items():
+        policy = Policy.model_validate(entry["policy"])
+        transfer = run.stage == "xlm_english" and language != "en"
+        if (
+            policy.task != run.task
+            or entry["regime"] != ("zero_shot" if transfer else "supervised")
+            or entry["policy_language"] != ("en" if transfer else language)
+            or (transfer and policy != Policy.model_validate(table["en"]["policy"]))
+        ):
+            raise ValueError("Incompatible language policy")
+        result[language] = policy
+    return result
 
 
 def load_classifier(name: str, weights: Path, digest: str, device: torch.device) -> Any:
@@ -25,14 +57,15 @@ def load_classifier(name: str, weights: Path, digest: str, device: torch.device)
         require_cuda(device)
     elif device.type != "cpu":
         raise ValueError("Unsupported inference device")
-    if name not in NAMES.values() or weights.is_symlink() or sha(weights) != digest:
+    if name not in {*NAMES.values(), XLM} or weights.is_symlink() or sha(weights) != digest:
         raise ValueError("Invalid Transformer checkpoint")
+    labels = label_order(name)
     config = AutoConfig.from_pretrained(
         snapshot(name, weights=False),
         local_files_only=True,
         trust_remote_code=False,
-        id2label={0: "ham", 1: "spam"},
-        label2id={"ham": 0, "spam": 1},
+        id2label=dict(enumerate(labels)),
+        label2id={label: i for i, label in enumerate(labels)},
     )
     model = AutoModelForSequenceClassification.from_config(config, attn_implementation="eager")  # type: ignore[no-untyped-call]
     model.load_state_dict(load_file(weights), strict=True)
@@ -43,17 +76,21 @@ def load_classifier(name: str, weights: Path, digest: str, device: torch.device)
 
 
 def compatible(run: Run, task: Task, stage: str) -> str:
+    names = MULTILINGUAL if task == "toxicity" else NAMES
     if (
-        task == "toxicity"
-        or (task == "email" and stage != "student")
-        or stage not in NAMES
+        (task == "email" and stage != "student")
+        or stage not in names
         or run.task != task
         or run.stage != stage
         or run.split != split_key(task)
-        or run.configuration.get("labels") != ["ham", "spam"]
+        or run.configuration.get("labels") != label_order(names[stage])
+        or (
+            task == "toxicity"
+            and run.configuration.get("english_only") is not (stage == "xlm_english")
+        )
     ):
         raise ValueError("Unsupported classifier or label order")
-    name = NAMES[stage]
+    name = names[stage]
     spec = specification(name)
     if run.model_revisions.get(name) != spec.revision or run.inputs.get("backbone") != fingerprint(
         spec.model_dump()
@@ -67,10 +104,15 @@ class Transformer:
     model: Any
     tok: Any
     calibration: Calibration
-    policy: Policy
+    policies: dict[str, Policy]
     device: torch.device
     limit: int
     batch: int
+
+    def policy_for(self, language: str) -> Policy:
+        if language not in self.policies:
+            raise ValueError("Unsupported language")
+        return self.policies[language]
 
     @classmethod
     def load(cls, run: Run, receipt: Receipt, payload: Path, device: torch.device) -> "Transformer":
@@ -83,22 +125,21 @@ class Transformer:
         stats = json.loads((payload / "comparison.json").read_bytes())
         options = stats["calibration"]
         mapping = Calibration.model_validate(options["methods"][options["selected"]]["fit"])
-        policy = Policy.model_validate(stats["languages"]["en"]["policy"])
+        policies = language_policies(run, stats)
         length = run.configuration["tokens"]
         size = run.configuration["inference_batch"]
         if (
-            policy.task != run.task
-            or type(length) is not int
+            type(length) is not int
             or type(size) is not int
             or not 1 <= size <= 128
             or not 2 <= length <= 512
         ):
             raise ValueError("Invalid inference policy or limits")
-        return cls(model, tokenizer(name), mapping, policy, device, length, size)
+        return cls(model, tokenizer(name), mapping, policies, device, length, size)
 
     def score(self, rows: list[Example], limit: int | None = None) -> Values:
         length = self.limit if limit is None else limit
-        if not 2 <= length <= 512 or any(row.language != "en" for row in rows):
+        if not 2 <= length <= 512 or any(row.language not in self.policies for row in rows):
             raise ValueError("Unsupported language or length")
         tokens = encode(self.tok, rows, length)
         logits = predict(self.model, tokens, self.tok.pad_token_id, self.device, self.batch)
