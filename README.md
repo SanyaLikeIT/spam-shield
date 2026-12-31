@@ -123,3 +123,9 @@ echo '{"task":"sms","model":"selected","device":"cpu","message":{"language":"en"
 Choose the device explicitly. Use `.venv-cuda/bin/spamshield` for CUDA, including MiniLM. The label uses a 0.5 cutoff while the action follows the versioned task and language policy. A missing model or unsupported device stops the request. Optuna alternatives that were only fitted within folds are available in the comparison reports.
 
 Run `make benchmark` with the full registry. Each process times one cold prediction including verification and loading after imports and device setup. Three warmups precede 30 individual predictions and 12 batches of eight per model and device. Timing includes preprocessing, transfer, synchronization and policy evaluation. The report records hardware, thread count, synthetic input digests, graph or weight bytes, parameter counts, process peak RSS and sampled GPU memory. Sampling can miss short peaks.
+
+## Local HTTP API
+
+Use `make api` for CPU or `make api-cuda` for both devices. The server binds to `127.0.0.1:8000`. Open the [OpenAPI schema](http://127.0.0.1:8000/openapi.json) or inspect `/health`, `/ready`, `/models` and `/results/{task}`. Results expose numeric synthetic benchmarks. Readiness requires a locally available model.
+
+POST the CLI JSON to `/predict`. Wrap up to 1,000 requests in `items` for `/batch`. Send a single `message` plus two to eight distinct `choices` (task, model and device) for `/compare`. Add one supported `method` to a prediction request for `/explain`. Requests allow 2 MiB and 16,384 characters per message. A busy inference worker returns 429. A 120-second deadline returns 504 and the slot stays occupied until the computation finishes. Only the local UI on port 5173 may make cross-origin requests.

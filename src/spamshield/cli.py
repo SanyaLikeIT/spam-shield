@@ -26,6 +26,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("active")
     commands.add_parser("stress")
     commands.add_parser("onnx")
+    api = commands.add_parser("api")
+    api.add_argument("--port", type=int, default=8000)
     commands.add_parser("registry")
     commands.add_parser("benchmark")
     commands.add_parser("models")
@@ -83,6 +85,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "api":
+            from .api import serve as serve_api
+
+            serve_api(settings, args.port)
+            return 0
         if args.action == "benchmark":
             from .benchmark import benchmark
 

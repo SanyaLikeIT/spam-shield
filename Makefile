@@ -139,3 +139,9 @@ registry models:
 .PHONY: benchmark
 benchmark: doctor
 	$(GPU) -m spamshield benchmark
+
+.PHONY: api api-cuda
+api:
+	$(CPU) -m spamshield api
+api-cuda:
+	$(GPU) -m spamshield api
