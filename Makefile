@@ -119,3 +119,7 @@ xlm-english xlm-pooled: doctor
 	$(GPU) -m spamshield xlm --mode $(@:xlm-%=%) --download $(if $(RESUME),--resume)
 xlm-compare: doctor
 	$(GPU) -m spamshield xlm --mode compare
+
+.PHONY: active
+active:
+	$(CPU) -m spamshield active

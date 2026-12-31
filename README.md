@@ -97,3 +97,5 @@ On SMS dev, RoBERTa reached AP 0.9884, followed by supervised DistilBERT (0.9843
 The independent email student reached dev AP 0.9997. Resume one domain with `make student-sms RESUME=1` or `make student-email RESUME=1`.
 
 Run `make xlm` to fit XLM-R and replay both checkpoints. On the same toxicity dev groups, mean language AP was 0.890 with English-only training and 0.963 with three-language supervision (0.986 English, 0.945 Spanish, 0.958 German). The latter used 7,200 training examples and 900 updates versus 2,400 and 300 for English transfer.
+
+Run `make active` to simulate paid labels on training templates. Each paired run starts with the same 32 random queries. It refits a balanced logistic model on hashed character features up to 512 unique queries. DVC stores the query order, per-language and pooled scores, and charts of AP and recall at 0.5 (mean ± one sample SD over seeds 17, 42 and 73). At 512 queries, entropy versus random reached inner-validation AP of 0.948 versus 0.908 on SMS, 0.969 versus 0.982 on email, and 0.821 versus 0.810 averaged over toxicity languages. The small toxicity gain came with lower mean recall and wider variation across seeds.
