@@ -24,6 +24,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("classical")
     commands.add_parser("calibrate")
     commands.add_parser("active")
+    commands.add_parser("stress")
     xlm = commands.add_parser("xlm")
     xlm.add_argument("--mode", choices=["english", "pooled", "compare"], required=True)
     xlm.add_argument("--download", action="store_true")
@@ -77,6 +78,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "stress":
+            from .stress import stress
+
+            stress(settings)
+            return 0
         if args.action == "active":
             from .learning_curves import active_learning
 

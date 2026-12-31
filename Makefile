@@ -123,3 +123,7 @@ xlm-compare: doctor
 .PHONY: active
 active:
 	$(CPU) -m spamshield active
+
+.PHONY: stress
+stress: doctor
+	$(GPU) -m spamshield stress
