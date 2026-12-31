@@ -1,0 +1,6 @@
+{
+  "linear": {"max_logit": 0.00001, "max_probability": 0.00001, "decision_rate": 0.001, "ap_loss": 0.0001, "recall_loss": 0.001},
+  "fp32": {"max_logit": 0.0002, "max_probability": 0.0001, "decision_rate": 0.001, "ap_loss": 0.0001, "recall_loss": 0.001},
+  "fp16": {"max_logit": 0.05, "max_probability": 0.025, "decision_rate": 0.005, "ap_loss": 0.002, "recall_loss": 0.01},
+  "int8": {"max_logit": 0.55, "max_probability": 0.20, "decision_rate": 0.01, "ap_loss": 0.005, "recall_loss": 0.01}
+}

@@ -127,3 +127,7 @@ active:
 .PHONY: stress
 stress: doctor
 	$(GPU) -m spamshield stress
+
+.PHONY: onnx
+onnx: doctor
+	$(GPU) -m spamshield onnx

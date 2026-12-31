@@ -25,6 +25,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("calibrate")
     commands.add_parser("active")
     commands.add_parser("stress")
+    commands.add_parser("onnx")
     xlm = commands.add_parser("xlm")
     xlm.add_argument("--mode", choices=["english", "pooled", "compare"], required=True)
     xlm.add_argument("--download", action="store_true")
@@ -78,6 +79,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "onnx":
+            from .onnx_study import run_all as run_onnx
+
+            run_onnx(settings)
+            return 0
         if args.action == "stress":
             from .stress import stress
 

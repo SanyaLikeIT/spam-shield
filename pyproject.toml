@@ -21,11 +21,12 @@ dependencies = [
     "matplotlib>=3.10,<3.12",
     "transformers>=4.57.3,<5",
     "safetensors>=0.6,<1",
+    "onnx>=1.19,<1.23",
 ]
 
 [project.optional-dependencies]
-cpu = ["torch==2.8.0+cpu"]
-cuda = ["torch==2.8.0"]
+cpu = ["torch==2.8.0+cpu", "onnxruntime>=1.23.2,<1.27"]
+cuda = ["torch==2.8.0", "onnxruntime-gpu>=1.23.2,<1.27"]
 
 [dependency-groups]
 dev = [
