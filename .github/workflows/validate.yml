@@ -23,4 +23,8 @@ jobs:
           UV_OFFLINE: "1"
           HF_HUB_OFFLINE: "1"
           PIP_NO_INDEX: "1"
-        run: make doctor-cpu check verify-storage clean-generated
+        run: |
+          export PG_BIN
+          PG_BIN=$(dirname "$(find /usr/lib/postgresql -name initdb -type f | sort -V | tail -1)")
+          test -x "$PG_BIN/initdb"
+          make doctor-cpu check verify-storage test-postgres clean-generated

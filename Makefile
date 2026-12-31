@@ -145,3 +145,13 @@ api:
 	$(CPU) -m spamshield api
 api-cuda:
 	$(GPU) -m spamshield api
+
+.PHONY: migrate sync-results test-postgres test-postgres-research
+migrate sync-results:
+	$(CPU) -m spamshield.database $@
+
+test-postgres:
+	$(CPU) -m pytest -q tests/postgres.py::test_persistence
+
+test-postgres-research:
+	$(CPU) -m pytest -qs tests/postgres.py::test_research_sync

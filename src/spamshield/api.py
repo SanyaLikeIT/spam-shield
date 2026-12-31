@@ -19,6 +19,8 @@ from .inference import Choice, Message, Prediction, Request, Runtime, Unavailabl
 from .limits import ORIGINS, BodyLimit
 from .records import Digest, Record, Report, Run, Task
 from .registry import current
+from .review import Sessions
+from .review_api import routes
 from .settings import Device, Execution
 from .vault import storage
 
@@ -171,12 +173,22 @@ def aggregate(task: Task) -> Aggregate:
 def create_app(settings: Execution, *, timeout: float = 120.0) -> FastAPI:
     runtime = Runtime(settings)
     worker = Worker(timeout)
+    sessions = Sessions()
+
+    async def cleanup() -> None:
+        while True:
+            await asyncio.sleep(30)
+            sessions.expire()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        cleanup_task = asyncio.create_task(cleanup())
         try:
             yield
         finally:
+            cleanup_task.cancel()
+            await asyncio.gather(cleanup_task, return_exceptions=True)
+            sessions.active.clear()
             await asyncio.to_thread(worker.pool.shutdown)
             runtime.unload()
 
@@ -184,12 +196,13 @@ def create_app(settings: Execution, *, timeout: float = 120.0) -> FastAPI:
         title="SpamShield", version="1.0", lifespan=lifespan, docs_url=None, redoc_url=None
     )
     app.state.worker = worker
+    app.include_router(routes(runtime, worker, sessions))
     app.add_middleware(BodyLimit)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(ORIGINS),
-        allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
+        allow_methods=["GET", "POST", "DELETE"],
+        allow_headers=["Content-Type", "X-Review-Session", "X-Review-Key"],
     )
 
     @app.exception_handler(RequestValidationError)

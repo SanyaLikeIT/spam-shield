@@ -29,18 +29,19 @@ class BodyLimit:
         async def reject(status: int, code: str) -> None:
             await JSONResponse({"error": code}, status_code=status)(scope, receive, private)
 
-        if scope["method"] not in {"POST", "PUT", "PATCH"}:
+        if scope["method"] not in {"POST", "PUT", "PATCH", "DELETE"}:
             await self.app(scope, receive, private)
             return
         headers = Headers(scope=scope)
         if headers.get("origin") and headers["origin"] not in ORIGINS:
             await reject(403, "origin_denied")
             return
+        limit = min(1024 * 1024, self.limit) if scope["path"] == "/review/import" else self.limit
         length = headers.get("content-length", "0")
         if not length.isascii() or not length.isdecimal() or len(length) > 12:
             await reject(400, "invalid_length")
             return
-        if int(length) > self.limit:
+        if int(length) > limit:
             await reject(413, "request_too_large")
             return
         if headers.get("content-encoding", "identity") != "identity":
@@ -54,7 +55,7 @@ class BodyLimit:
                     if event["type"] == "http.disconnect":
                         return
                     chunk = event.get("body", b"")
-                    if len(buffer) + len(chunk) > self.limit:
+                    if len(buffer) + len(chunk) > limit:
                         await reject(413, "request_too_large")
                         return
                     buffer.extend(chunk)
