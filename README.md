@@ -137,3 +137,9 @@ POST raw UTF-8 CSV as `text/csv` to `/review/import?task=sms&language=en&model=s
 Send the returned session in `X-Review-Session`. GET `/review` for state, POST `/review/action` with `action` and `row_id` for accept, skip or correct (also include the new `label`). Undo and reset take only the action. GET `/review/export/scores.csv` and `/review/export/decisions.csv`. Join on `row_id` within one import. `row_number` counts data records from 1, including quoted multiline fields as one record. DELETE `/review` clears the session. Up to 32 sessions expire after 30 minutes idle.
 
 For optional local PostgreSQL storage, set `SPAMSHIELD_DATABASE_URL` privately, run `make migrate` and optionally `make sync-results` after benchmarking. Only POST `/review/save` with `{"consent":true}` and a fresh random 32-character lowercase hex `X-Review-Key` saves a snapshot of completed decisions. Keep that key for DELETE `/review/saved`, even after session expiry. Clearing a session leaves saved snapshots intact. No training uses them. Run `make test-postgres` with server tools in `PG_BIN` or available via `pg_config`. Run `make test-postgres-research` with complete local benchmarks.
+
+## Local workspace
+
+Run `make ui-setup ui-check` with Node.js 24 or 26. Start `make api` or `make api-cuda` in one terminal and `make ui` in another. Visit [SpamShield](http://127.0.0.1:5173). The first prediction uses a synthetic SMS. Choose a model and device, try a comparison, or open Batch review. The timer shows server computation, including any model load. Comparisons show total elapsed time.
+
+After the build, stop both servers. Run `env CHROMIUM=(command -v chromium) SPAMSHIELD_TEST_CUDA=1 make ui-e2e` in fish with the prepared model registry. Playwright starts the API and preview automatically. Omit the CUDA variable for CPU inference.

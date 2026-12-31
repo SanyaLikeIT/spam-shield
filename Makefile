@@ -155,3 +155,19 @@ test-postgres:
 
 test-postgres-research:
 	$(CPU) -m pytest -qs tests/postgres.py::test_research_sync
+
+.PHONY: ui-setup ui ui-check ui-e2e
+ui-setup:
+	npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+
+ui:
+	npm --prefix frontend run dev
+
+ui-check:
+	npm --prefix frontend run lint
+	npm --prefix frontend run typecheck
+	npm --prefix frontend test
+	npm --prefix frontend run build
+
+ui-e2e:
+	npm --prefix frontend run e2e
