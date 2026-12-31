@@ -97,3 +97,5 @@ Run `make minilm` for frozen CUDA embeddings with separate L2 logistic heads. En
 Run `make teacher` to fine-tune BERT on English SMS. Add `RESUME=1` after an interruption. The first epoch had the highest inner AP. On dev the selected model reached AP 0.9806, flagging 142 spam and 2 ham with 8 messages sent to review. The private cache stores raw teacher logits in `[ham, spam]` order for the 2,674 examples used to update weights.
 
 Run `make student` for independent supervised DistilBERT models or resume one domain with `make student-sms RESUME=1` or `make student-email RESUME=1`. The two-epoch SMS comparison fixes initial weights, tokenization and batch order for 336 updates. Dev AP reached 0.9843 for SMS and 0.9997 for email.
+
+Run `make distill` after the teacher and supervised SMS student. With temperature 2 and equal weights on cross-entropy and temperature-scaled KL, dev AP was 0.9814. The paired change against supervised training was −0.0029 (95% interval −0.0072 to +0.0005 across 1,000 group bootstrap draws). Brier loss improved from 0.0111 to 0.0092.

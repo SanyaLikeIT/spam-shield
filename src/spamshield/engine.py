@@ -13,6 +13,7 @@ from typing import Any, Literal, Self
 import numpy as np
 import torch
 from pydantic import Field, model_validator
+from safetensors.torch import load_file
 from torch.amp.grad_scaler import GradScaler
 from torch.nn import functional as F
 from torch.optim import AdamW
@@ -33,7 +34,7 @@ from .classic import language_ap
 from .diagnostics import probe, select_device
 from .paired import capture
 from .partitions import load_partition, serialize, split_key
-from .records import Record, Run, Task, code_hash, fingerprint, runtime_versions
+from .records import Record, Run, Task, code_hash, fingerprint, runtime_versions, sha
 from .settings import Execution
 from .vault import PROJECT
 
@@ -65,6 +66,14 @@ class Plan(Record):
 
 
 @dataclass(frozen=True)
+class Guidance:
+    initial: Path
+    logits: torch.Tensor
+    alpha: float
+    temperature: float
+
+
+@dataclass(frozen=True)
 class Job:
     plan: Plan
     run: Run
@@ -74,6 +83,7 @@ class Job:
     pad_id: int
     train_ids: list[list[int]]
     valid_ids: list[list[int]]
+    guidance: Guidance | None = None
 
     @property
     def steps(self) -> int:
@@ -137,19 +147,26 @@ def prepare(settings: Execution, plan: Plan, download: bool) -> Job:
 
 
 def objective(
-    logits: torch.Tensor, labels: torch.Tensor, teacher: torch.Tensor | None = None
+    logits: torch.Tensor,
+    labels: torch.Tensor,
+    teacher: torch.Tensor | None = None,
+    *,
+    alpha: float = 0.5,
+    temperature: float = 2.0,
 ) -> torch.Tensor:
+    if not 0 <= alpha <= 1 or not math.isfinite(temperature) or temperature <= 0:
+        raise ValueError("Invalid distillation parameters")
     hard = F.cross_entropy(logits.float(), labels)
-    if teacher is None:
+    if teacher is None or alpha == 0:
         return hard
     if teacher.shape != logits.shape:
         raise ValueError("Teacher and student logits must align")
     soft = F.kl_div(
-        F.log_softmax(logits.float() / 2, dim=-1),
-        F.softmax(teacher.detach().float() / 2, dim=-1),
+        F.log_softmax(logits.float() / temperature, dim=-1),
+        F.softmax(teacher.detach().float() / temperature, dim=-1),
         reduction="batchmean",
     )
-    return 0.5 * hard + 2 * soft
+    return (1 - alpha) * hard + alpha * temperature**2 * soft
 
 
 def require_cuda(device: torch.device) -> None:
@@ -210,6 +227,18 @@ class Trainer:
         seed_all(job.run.seed)
         self.job, self.folder = job, folder
         self.model = classifier(job, micro)
+        if job.guidance is not None:
+            guide = job.guidance
+            if (
+                not job.plan.paired
+                or guide.logits.shape != (len(job.train_ids), 2)
+                or guide.logits.device != job.device
+                or guide.logits.requires_grad
+                or not torch.isfinite(guide.logits).all()
+                or sha(guide.initial) != job.run.inputs["initial"]
+            ):
+                raise ValueError("Invalid paired model inputs")
+            self.model.load_state_dict(load_file(guide.initial), strict=True)
         design_sha = None
         if job.plan.paired and not resume:
             design_sha = capture(folder, self.model, job, micro)
@@ -235,6 +264,8 @@ class Trainer:
             ):
                 raise ValueError("Invalid sampler or update state")
             reset_randomness(state["rng"], job.device)
+        if job.guidance is not None and self.cursor.design_sha != job.run.inputs["design"]:
+            raise ValueError("Distillation must match the supervised design")
         self.started = time.monotonic() - self.cursor.seconds
 
     def save(self) -> None:
@@ -281,7 +312,18 @@ class Trainer:
                     logits = self.model(**batch).logits
                     if logits.device != job.device or logits.shape != (len(ix), 2):
                         raise RuntimeError("Invalid training logits")
-                    loss = objective(logits, labels) * (len(ix) / len(indices))
+                    guide = job.guidance
+                    if guide is None:
+                        loss = objective(logits, labels)
+                    else:
+                        loss = objective(
+                            logits,
+                            labels,
+                            guide.logits[ix],
+                            alpha=guide.alpha,
+                            temperature=guide.temperature,
+                        )
+                    loss = loss * (len(ix) / len(indices))
                 torch.autograd.backward(self.scaler.scale(loss))
                 total += loss.detach()
             if not torch.isfinite(total):

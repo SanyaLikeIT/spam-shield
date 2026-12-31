@@ -103,3 +103,7 @@ teacher: doctor
 student: student-sms student-email
 student-sms student-email: doctor
 	$(GPU) -m spamshield student --task $(@:student-%=%) --download $(if $(RESUME),--resume)
+
+.PHONY: distill
+distill: doctor
+	$(GPU) -m spamshield distill --download $(if $(RESUME),--resume)

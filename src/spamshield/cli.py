@@ -23,6 +23,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("tracking")
     commands.add_parser("classical")
     commands.add_parser("calibrate")
+    distilled = commands.add_parser("distill")
+    distilled.add_argument("--download", action="store_true")
+    distilled.add_argument("--resume", action="store_true")
     student = commands.add_parser("student")
     student.add_argument("--task", choices=["sms", "email"], required=True)
     student.add_argument("--download", action="store_true")
@@ -66,6 +69,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "distill":
+            from .distillation import distill
+
+            print(json.dumps(distill(settings, args.resume, args.download)))
+            return 0
         if args.action == "student":
             from .finetune import student as supervised
 

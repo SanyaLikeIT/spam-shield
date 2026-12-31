@@ -172,6 +172,11 @@ def run_training(
     settings: Execution, plan: Plan, stage: str, resume: bool, download: bool
 ) -> dict[str, Any]:
     job = prepare(settings, plan, download)
+    return fit(job, stage, resume)
+
+
+def fit(job: Job, stage: str, resume: bool) -> dict[str, Any]:
+    plan = job.plan
     validate_store(storage())
     folder = storage() / "training" / job.run.key / stage
     print(
