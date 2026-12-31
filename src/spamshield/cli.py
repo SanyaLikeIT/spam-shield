@@ -23,6 +23,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("tracking")
     commands.add_parser("classical")
     commands.add_parser("calibrate")
+    roberta = commands.add_parser("roberta")
+    roberta.add_argument("--download", action="store_true")
+    roberta.add_argument("--resume", action="store_true")
     distilled = commands.add_parser("distill")
     distilled.add_argument("--download", action="store_true")
     distilled.add_argument("--resume", action="store_true")
@@ -69,6 +72,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "roberta":
+            from .roberta import roberta as run_roberta
+
+            print(json.dumps(run_roberta(settings, args.resume, args.download)))
+            return 0
         if args.action == "distill":
             from .distillation import distill
 

@@ -5,37 +5,17 @@ from typing import Any
 
 import numpy as np
 import torch
-from safetensors.torch import load_file
 
-from .backbones import DISTIL, snapshot, tokenizer
+from .backbones import DISTIL, tokenizer
 from .batches import LENGTHS, pad
 from .calibration import Calibration, Policy, binary_scores
 from .engine import require_cuda
-from .records import Task, sha
+from .records import Task
+from .transformer import load_classifier
 
 
 def load_distil(weights: Path, digest: str, device: torch.device) -> Any:
-    from transformers import AutoConfig, AutoModelForSequenceClassification
-
-    if device.type == "cuda":
-        require_cuda(device)
-    elif device.type != "cpu":
-        raise ValueError("Unsupported inference device")
-    if weights.is_symlink() or sha(weights) != digest:
-        raise ValueError("Invalid DistilBERT checkpoint")
-    config = AutoConfig.from_pretrained(
-        snapshot(DISTIL, weights=False),
-        local_files_only=True,
-        trust_remote_code=False,
-        id2label={0: "ham", 1: "spam"},
-        label2id={"ham": 0, "spam": 1},
-    )
-    model = AutoModelForSequenceClassification.from_config(config, attn_implementation="eager")  # type: ignore[no-untyped-call]
-    model.load_state_dict(load_file(weights), strict=True)
-    model.requires_grad_(False).eval().to(device)
-    if any(p.device != device for p in model.parameters()):
-        raise RuntimeError("Unexpected inference device")
-    return model
+    return load_classifier(DISTIL, weights, digest, device)
 
 
 @torch.inference_mode()

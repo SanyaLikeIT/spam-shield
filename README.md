@@ -72,8 +72,6 @@ After data preparation, run `make classical` on CPU. Three-fold validation stays
 
 AP means average precision, averaged equally across languages for toxicity. Grouped folds had zero shared validation rows. Fold dispersion describes variation across three folds. These internal estimates can be optimistic, especially for historical mail collected from different sources. Local DVC stores the comparisons, grouped out-of-fold margins and verified JSON models.
 
-## Bounded search
-
 Run `make tune` to complete or resume [the Optuna grid](configs/search.json). Each task needs 12 completed configurations on the same three grouped training folds with seed 42. A maximum of 15 attempts allows retries after interruptions. For a restart check run `.venv/bin/spamshield tune --task sms --stop-after 2` before the full search. The private studies directory holds SQLite state, verified out-of-fold scores and trial timings. Changes to the inputs, software, code or design start a separate study.
 
 The fixed reference is LinearSVC with both feature blocks, C = 1, min_df = 2 and unmasked text. Compare one change at a time. Smoothing contrasts use MultinomialNB with alpha = 1 as their reference. Select by grouped AP, averaging languages equally for toxicity. Small gains from searching the same folds may reflect selection bias.
@@ -94,8 +92,8 @@ Right truncation at 128 tokens affected 4 of 3,344 training SMS with BERT or Dis
 
 Run `make minilm` for frozen CUDA embeddings with separate L2 logistic heads. English MiniLM uses 128 tokens for SMS and 256 for email. Multilingual MiniLM uses 128. On toxicity dev, mean language AP was 0.849 for MiniLM and 0.715 for character TF-IDF with English-only training, calibration and thresholds. With three-language supervision, character TF-IDF reached 0.929 and MiniLM reached 0.915 on the same groups.
 
-Run `make teacher` to fine-tune BERT on English SMS. Add `RESUME=1` after an interruption. The first epoch had the highest inner AP. On dev the selected model reached AP 0.9806, flagging 142 spam and 2 ham with 8 messages sent to review. The private cache stores raw teacher logits in `[ham, spam]` order for the 2,674 examples used to update weights.
+Run `make teacher`, `make student`, `make distill` and `make roberta` in order. The SMS teacher cache covers 2,674 training rows with raw logits in `[ham, spam]` order. Supervised and distilled students share initial weights and 336 batches. Distillation uses temperature 2 and equal weights on cross-entropy and scaled KL. Its AP change was −0.0029 (paired 95% interval −0.0072 to +0.0005 across 1,000 group bootstrap draws).
 
-Run `make student` for independent supervised DistilBERT models or resume one domain with `make student-sms RESUME=1` or `make student-email RESUME=1`. The two-epoch SMS comparison fixes initial weights, tokenization and batch order for 336 updates. Dev AP reached 0.9843 for SMS and 0.9997 for email.
+On SMS dev, RoBERTa reached AP 0.9884, followed by supervised DistilBERT (0.9843), distilled DistilBERT (0.9814) and BERT (0.9806). RoBERTa flagged 142 spam and 2 ham. Reducing its token limit from 128 to 64 changed one decision. Training took 98.9 seconds on an RTX 4060 Laptop versus 48.6 seconds for supervised DistilBERT.
 
-Run `make distill` after the teacher and supervised SMS student. With temperature 2 and equal weights on cross-entropy and temperature-scaled KL, dev AP was 0.9814. The paired change against supervised training was −0.0029 (95% interval −0.0072 to +0.0005 across 1,000 group bootstrap draws). Brier loss improved from 0.0111 to 0.0092.
+The independent email student reached dev AP 0.9997. Resume one domain with `make student-sms RESUME=1` or `make student-email RESUME=1`.

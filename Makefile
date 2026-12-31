@@ -107,3 +107,7 @@ student-sms student-email: doctor
 .PHONY: distill
 distill: doctor
 	$(GPU) -m spamshield distill --download $(if $(RESUME),--resume)
+
+.PHONY: roberta
+roberta: doctor
+	$(GPU) -m spamshield roberta --download $(if $(RESUME),--resume)
