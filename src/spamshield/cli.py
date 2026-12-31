@@ -26,6 +26,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("active")
     commands.add_parser("stress")
     commands.add_parser("onnx")
+    commands.add_parser("registry")
+    commands.add_parser("benchmark")
+    commands.add_parser("models")
+    commands.add_parser("predict")
     xlm = commands.add_parser("xlm")
     xlm.add_argument("--mode", choices=["english", "pooled", "compare"], required=True)
     xlm.add_argument("--download", action="store_true")
@@ -79,6 +83,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "benchmark":
+            from .benchmark import benchmark
+
+            benchmark(settings)
+            return 0
+        if args.action == "registry":
+            from .registry import prepare
+
+            prepare(settings)
+            return 0
+        if args.action in {"models", "predict"}:
+            from .inference import cli
+
+            return cli(settings, args.action)
         if args.action == "onnx":
             from .onnx_study import run_all as run_onnx
 

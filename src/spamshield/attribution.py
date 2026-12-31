@@ -10,7 +10,7 @@ from sklearn.linear_model import Ridge
 
 from .batches import encode
 from .calibration import Values, binary_scores
-from .engine import predict
+from .engine import inference_logits
 from .linear import Bundle, sparse
 from .partitions import Example
 from .transformer import Transformer
@@ -120,7 +120,9 @@ def masking(model: Transformer, row: Example, maximum: int = MAX_MASKS) -> dict[
     positions, variants = mask_variants(
         ids, set(model.tok.all_special_ids), model.tok.mask_token_id, maximum
     )
-    logits = predict(model.model, variants, model.tok.pad_token_id, model.device, model.batch)
+    logits = inference_logits(
+        model.model, variants, model.tok.pad_token_id, model.device, model.batch
+    )
     p = model.calibration.predict(binary_scores(logits.double().numpy()))
     return {
         "positions": positions,

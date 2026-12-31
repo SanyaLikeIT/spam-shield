@@ -11,7 +11,7 @@ from safetensors.torch import load_file
 from .backbones import BERT, DISTIL, ROBERTA, XLM, snapshot, specification, tokenizer
 from .batches import encode
 from .calibration import Calibration, Policy, Values, binary_scores
-from .engine import predict, require_cuda
+from .engine import inference_logits, require_cuda
 from .partitions import Example, split_key
 from .records import Receipt, Run, Task, fingerprint, sha
 
@@ -142,5 +142,7 @@ class Transformer:
         if not 2 <= length <= 512 or any(row.language not in self.policies for row in rows):
             raise ValueError("Unsupported language or length")
         tokens = encode(self.tok, rows, length)
-        logits = predict(self.model, tokens, self.tok.pad_token_id, self.device, self.batch)
+        logits = inference_logits(
+            self.model, tokens, self.tok.pad_token_id, self.device, self.batch
+        )
         return binary_scores(logits.double().numpy())

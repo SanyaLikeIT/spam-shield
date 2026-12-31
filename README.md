@@ -111,3 +111,15 @@ With dev policies held fixed, swapping two interior letters in one word reduced 
 After SMS training and calibration, run `make onnx`. Local DVC bundles include the sparse vectorizer or pinned tokenizer, graph hashes, input types, label order, calibration, policies and provider profiles. Dynamic INT8 quantizes matrix weights per channel. CUDA FP16 uses half-precision weights with float outputs. The CPU and GPU environments lock separate ONNX Runtime 1.26 builds for [CUDA 12 compatibility](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html).
 
 With [preset limits](configs/onnx.json), both CUDA FP16 students retained all 1,115 dev decisions and reduced each graph from 267.9 to 134.0 MB. CPU INT8 used 139.1 MB and changed two supervised and eight distilled decisions. The distilled INT8 peak probability error exceeded 0.20. Both CPU FP32 students also missed one more spam at the fixed review threshold. These three variants remain research-only. The sparse CPU graph changed one decision despite probability differences below 3 × 10⁻¹⁵.
+
+## Local prediction
+
+After the research runs, use `make registry` to verify and prepare versioned models outside Git. List them with `make models`. The CLI reads JSON on standard input and loads one model at a time. This example uses a synthetic message.
+
+```fish
+echo '{"task":"sms","model":"selected","device":"cpu","message":{"language":"en","text":"The library opens at nine."}}' | .venv/bin/spamshield predict
+```
+
+Choose the device explicitly. Use `.venv-cuda/bin/spamshield` for CUDA, including MiniLM. The label uses a 0.5 cutoff while the action follows the versioned task and language policy. A missing model or unsupported device stops the request. Optuna alternatives that were only fitted within folds are available in the comparison reports.
+
+Run `make benchmark` with the full registry. Each process times one cold prediction including verification and loading after imports and device setup. Three warmups precede 30 individual predictions and 12 batches of eight per model and device. Timing includes preprocessing, transfer, synchronization and policy evaluation. The report records hardware, thread count, synthetic input digests, graph or weight bytes, parameter counts, process peak RSS and sampled GPU memory. Sampling can miss short peaks.

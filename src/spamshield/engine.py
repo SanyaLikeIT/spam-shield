@@ -206,6 +206,15 @@ def predict(
     model: Any, ids: list[list[int]], pad_id: int, device: torch.device, batch_size: int
 ) -> torch.Tensor:
     require_cuda(device)
+    return inference_logits(model, ids, pad_id, device, batch_size)
+
+
+@torch.inference_mode()
+def inference_logits(
+    model: Any, ids: list[list[int]], pad_id: int, device: torch.device, batch_size: int
+) -> torch.Tensor:
+    if device.type not in {"cpu", "cuda"} or batch_size < 1 or not ids:
+        raise ValueError("Unsupported inference device or batch")
     model.eval()
     outputs = []
     for i in range(0, len(ids), batch_size):

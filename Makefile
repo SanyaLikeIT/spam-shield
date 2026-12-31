@@ -131,3 +131,11 @@ stress: doctor
 .PHONY: onnx
 onnx: doctor
 	$(GPU) -m spamshield onnx
+
+.PHONY: registry models
+registry models:
+	$(GPU) -m spamshield $@
+
+.PHONY: benchmark
+benchmark: doctor
+	$(GPU) -m spamshield benchmark
