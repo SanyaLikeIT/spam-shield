@@ -20,6 +20,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("smoke")
     commands.add_parser("clean-generated")
     commands.add_parser("verify-storage")
+    commands.add_parser("notebook")
+    hosted = commands.add_parser("verify-notebook")
+    hosted.add_argument("--folder", type=Path, required=True)
+    hosted.add_argument("--sha256", required=True, help="Manifest digest printed by the notebook")
+    hosted.add_argument("--origin", choices=("local", "kaggle"), default="local")
     commands.add_parser("tracking")
     commands.add_parser("classical")
     commands.add_parser("calibrate")
@@ -85,6 +90,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action in {"notebook", "verify-notebook"}:
+            from .notebook import execute, verify
+
+            result_notebook = (
+                execute(settings)
+                if args.action == "notebook"
+                else verify(args.folder, args.sha256, settings, origin=args.origin)
+            )
+            print(json.dumps(result_notebook))
+            return 0
         if args.action == "api":
             from .api import serve as serve_api
 
@@ -230,6 +245,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(result.decode().strip())
         return 0
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
+        if args.action in {"notebook", "verify-notebook"}:
+            print(f"Notebook verification failed ({type(error).__name__})", file=sys.stderr)
+            return 1
         if args.action in {"data", "audit", "audit-splits"}:
             print(f"Partition verification failed ({type(error).__name__})", file=sys.stderr)
             return 1

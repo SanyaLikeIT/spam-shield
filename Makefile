@@ -195,3 +195,7 @@ drift-check:
 .PHONY: load
 load:
 	bash deployment/load.sh
+
+.PHONY: notebook
+notebook: doctor
+	$(GPU) -m spamshield notebook
