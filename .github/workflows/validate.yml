@@ -27,7 +27,7 @@ jobs:
           export PG_BIN
           PG_BIN=$(dirname "$(find /usr/lib/postgresql -name initdb -type f | sort -V | tail -1)")
           test -x "$PG_BIN/initdb"
-          make doctor-cpu check verify-storage test-postgres clean-generated
+          make doctor-cpu check verify-storage test-postgres verify-public clean-generated
 
   frontend:
     runs-on: ubuntu-latest

@@ -1,0 +1,26 @@
+{
+  "seed": 42,
+  "resamples": 1000,
+  "confidence": 0.95,
+  "resampling": "Percentile intervals. Sample complete template groups with replacement. Share draws between models, policies and languages within each target corpus.",
+  "populations": {"sms": ["test", "external", "email_test"], "email": ["test", "external", "sms_test"], "toxicity": ["test", "external"]},
+  "devices": "CPU sparse models and ONNX linear, explicit ONNX CPU FP32 and INT8 comparisons, CUDA for all remaining neural inference including FP32 and FP16 exports.",
+  "policy": "Unmodified development cutoffs. Half uses score >= 0.5. Combined includes reviews. Coverage is the share outside review. Null ratios have no eligible denominator. Null flags indicate a disabled high threshold.",
+  "alternative_prevalence": [0.01, 0.10, 0.25],
+  "projection": "Expected reviews per 1000 under prior shift alone, holding conditional action rates fixed.",
+  "quality": {
+    "scope": "Primary test only. Enforce the default sparse spam model and pooled XLM-R against untuned character SVC. Other comparisons are research hypotheses.",
+    "sms": {"baseline":"char_svc.cpu","candidate":"selected.cpu","metric":"ap","slice":"en","max_loss":0.02,"floor":0.90},
+    "email": {"baseline":"char_svc.cpu","candidate":"selected.cpu","metric":"ap","slice":"en","max_loss":0.01,"floor":0.95},
+    "toxicity": {"baseline":"char_svc.cpu","candidate":"xlm_pooled.cuda","metric":"half_macro_f1","slice":"macro","max_loss":0.02,"floor":0.80}
+  },
+  "stress": {"sms":["selected","student"],"email":["selected","student"],"toxicity":["selected","xlm_pooled"]},
+  "edits": ["typo","unicode","spacing"],
+  "pairs": {
+    "sms": [["selected.cpu","char_svc.cpu"],["minilm_english.cuda","selected.cpu"],["teacher.cuda","selected.cpu"],["student.cuda","selected.cpu"],["student.cuda","teacher.cuda"],["distilled.cuda","student.cuda"],["distilled.cuda","teacher.cuda"],["roberta.cuda","teacher.cuda"],["roberta.cuda","student.cuda"],["roberta.cuda","distilled.cuda"],["roberta.cuda","selected.cpu"]],
+    "email": [["selected.cpu","char_svc.cpu"],["student.cuda","selected.cpu"],["minilm_english.cuda","selected.cpu"]],
+    "toxicity": [["xlm_pooled.cuda","char_svc.cpu"],["xlm_pooled.cuda","selected.cpu"],["xlm_pooled.cuda","xlm_english.cuda"],["minilm_pooled.cuda","minilm_english.cuda"],["char_pooled.cpu","char_english.cpu"],["xlm_pooled.cuda","minilm_pooled.cuda"],["xlm_english.cuda","minilm_english.cuda"]]
+  },
+  "onnx_pairs": "Every exported profile against its original.",
+  "replay": {"decision_changes":0,"absolute_metric_tolerance":0.00002,"split":"exact","thresholds":"exact"}
+}

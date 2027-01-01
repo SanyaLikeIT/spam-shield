@@ -279,6 +279,9 @@ def export(settings: Execution) -> None:
     for task in TASKS:
         with tempfile.TemporaryDirectory(dir=storage()) as temp:
             results.append(experiment(task, settings, Path(temp)))
+    if (PROJECT / "configs/freeze.json").exists():
+        atomic(storage() / "replay/development.json", canonical(results) + b"\n")
+        return
     atomic(PUBLIC, canonical(results) + b"\n")
     atomic(PIN, (sha(PUBLIC) + "\n").encode())
 

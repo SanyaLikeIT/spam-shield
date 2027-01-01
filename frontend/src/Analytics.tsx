@@ -15,6 +15,7 @@ import {
   verified,
 } from "./metrics";
 import expected from "./development.sha256?raw";
+import testDigest from "./test.sha256?raw";
 import "./analytics.css";
 
 const number = (n: number | null) => (n === null ? "—" : n.toFixed(4));
@@ -93,6 +94,36 @@ function Explorer({
           <small>{r.calibration} · 10 equal-width bins</small>
         </div>
       </div>
+      {partition === "test" && r.policy && (
+        <section className="panel card">
+          <h2>Frozen policy</h2>
+          <div className="line">
+            <span>
+              Flags{" "}
+              <strong>
+                {r.policy.flags === null ? "Disabled" : count(r.policy.flags)}
+              </strong>
+            </span>
+            <span>
+              Flag precision <strong>{percent(r.policy.flag_precision)}</strong>
+            </span>
+            <span>
+              For review <strong>{count(r.policy.review)}</strong>
+            </span>
+            <span>
+              Combined recall{" "}
+              <strong>{percent(r.policy.combined_recall)}</strong>
+            </span>
+            <span>
+              Missed positives <strong>{count(r.policy.combined_fn)}</strong>
+            </span>
+          </div>
+          <p>
+            Combined recall includes cases sent for human review. The matrix
+            below uses the separate 50% label cutoff.
+          </p>
+        </section>
+      )}
       <div className="figures">
         <section className="panel card">
           <h2>Precision–recall explorer</h2>
@@ -537,9 +568,7 @@ function Dashboard({ data }: { data: Experiment[] }) {
       {!source || !r ? (
         <section className="card empty" role="status">
           <BookOpen />
-          {partition === "test"
-            ? "No final test report has been published."
-            : "No results for this slice."}
+          No results for this slice.
         </section>
       ) : (
         <>
@@ -563,8 +592,10 @@ function Dashboard({ data }: { data: Experiment[] }) {
             <span>
               Intervals use {count(source.bootstrap)} template-group bootstrap
               samples with seed {source.seed}. Undefined AP samples ·{" "}
-              {r.ap_interval.undefined}. Development results informed policy
-              selection and can be optimistic.
+              {r.ap_interval.undefined}.{" "}
+              {partition === "dev"
+                ? "Development results informed policy selection and can be optimistic."
+                : "Test results use frozen development policies. Precision can change on new sources."}
             </span>
           </div>
           <ComparisonTable
@@ -604,10 +635,20 @@ export function Analytics() {
   const [data, setData] = useState<Experiment[]>();
   const [error, setError] = useState(false);
   useEffect(() => {
-    fetch("/development.json", { cache: "no-store", redirect: "error" })
-      .then((reply) => reply.arrayBuffer())
-      .then((bytes) => verified(bytes, expected))
-      .then(setData)
+    const read = async (
+      partition: Experiment["partition"],
+      file: string,
+      digest: string,
+    ) => {
+      const reply = await fetch(file, { cache: "no-store", redirect: "error" });
+      if (!reply.ok) throw new Error("Missing experiment");
+      return verified(await reply.arrayBuffer(), digest, partition);
+    };
+    Promise.all([
+      read("dev", "/development.json", expected),
+      read("test", "/test.json", testDigest),
+    ])
+      .then(([dev, test]) => setData([...dev, ...test]))
       .catch(() => setError(true));
   }, []);
   return (

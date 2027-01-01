@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
+import { exceededOnTest } from "./config";
 import { Plot } from "./Plot";
 import { include, matrix, thresholdFor, validate, verified } from "./metrics";
 import type { Experiment } from "./metrics";
@@ -50,4 +51,27 @@ it("renders an explicit empty slice without invented points", () => {
   );
   expect(markup).toContain("No observations");
   expect(markup).not.toContain("circle");
+});
+
+it("authenticates final aggregates separately and binds each model to its split", async () => {
+  const test = readFileSync("public/test.json", "utf8");
+  const frozen = new TextEncoder().encode(test).buffer;
+  const digest = readFileSync("src/test.sha256", "utf8");
+  await expect(verified(frozen, digest)).rejects.toThrow(/partition/);
+  await expect(verified(bytes, digest, "test")).rejects.toThrow(/digest/);
+  const runs = await verified(frozen, digest, "test");
+  const dev = await verified(bytes, pin);
+  for (const [i, run] of runs.entries()) {
+    expect(run.split).toBe(dev[i]!.split);
+    expect(run.run).not.toBe(dev[i]!.run);
+    expect(run.slices.map((s) => s.version)).toEqual(
+      dev[i]!.slices.map((s) => s.version),
+    );
+    for (const [j, s] of run.slices.entries()) {
+      expect(s.policy).toBeDefined();
+      expect(s.research).toBe(
+        dev[i]!.slices[j]!.research || exceededOnTest(s.model, s.device),
+      );
+    }
+  }
 });

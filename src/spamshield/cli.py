@@ -20,6 +20,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("smoke")
     commands.add_parser("clean-generated")
     commands.add_parser("verify-storage")
+    commands.add_parser("freeze")
+    final = commands.add_parser("evaluate")
+    final.add_argument("--repeat", action="store_true")
+    commands.add_parser("export-final")
+    commands.add_parser("verify-public")
+    reports = commands.add_parser("verify-report")
+    reports.add_argument("--all", action="store_true", required=True)
     commands.add_parser("notebook")
     hosted = commands.add_parser("verify-notebook")
     hosted.add_argument("--folder", type=Path, required=True)
@@ -90,6 +97,24 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"removed": clean_generated(Path.cwd())}))
             return 0
         settings = configuration(args.config)
+        if args.action == "freeze":
+            from .freeze import LOCK
+            from .freeze import prepare as prepare_freeze
+            from .records import sha
+
+            lock = prepare_freeze(settings, create=True)
+            print(lock["created"], sha(LOCK))
+            return 0
+        if args.action == "evaluate":
+            from .evaluation import evaluate_all
+
+            evaluate_all(settings, args.repeat)
+            return 0
+        if args.action in {"verify-report", "verify-public", "export-final"}:
+            from .reporting import command
+
+            command(args.action)
+            return 0
         if args.action in {"notebook", "verify-notebook"}:
             from .notebook import execute, verify
 
@@ -248,7 +273,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.action in {"notebook", "verify-notebook"}:
             print(f"Notebook verification failed ({type(error).__name__})", file=sys.stderr)
             return 1
-        if args.action in {"data", "audit", "audit-splits"}:
+        if args.action in {"data", "audit", "audit-splits", "evaluate"}:
             print(f"Partition verification failed ({type(error).__name__})", file=sys.stderr)
             return 1
         if args.action.startswith("ingest-") and not isinstance(error, RuntimeError):

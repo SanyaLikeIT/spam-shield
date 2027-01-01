@@ -17,6 +17,7 @@
 frontend/src/*.test.*
 !frontend/public/shield.svg
 !frontend/public/development.json
+!frontend/public/test.json
 !deployment/nginx.conf
 !deployment/postgres.sh
 !deployment/server.py

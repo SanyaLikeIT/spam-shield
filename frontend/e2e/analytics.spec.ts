@@ -57,9 +57,28 @@ test("published results are independent of inference and keep test locked", asyn
   ).toBe(true);
   await page.getByRole("combobox", { name: "Partition" }).selectOption("test");
   await expect(slider).toHaveCount(0);
-  await expect(page.locator("svg.plot")).toHaveCount(0);
+  const final: Experiment[] = JSON.parse(
+    readFileSync("public/test.json", "utf8"),
+  );
+  const frozen = final[2]!.slices.find(
+    (s) => s.model === "xlm_pooled" && s.language === "de",
+  )!;
+  await expect(page.getByTestId("ap")).toHaveText(frozen.ap.toFixed(4));
+  await expect(page.locator("svg.plot")).toHaveCount(3);
+  await expect(page.getByText("Read-only · 50% label threshold")).toBeVisible();
   await expect(
-    page.getByText("No final test report", { exact: false }),
+    page.getByRole("heading", { name: "Frozen policy" }),
   ).toBeVisible();
+  await expect(page.locator(".matrix td").last()).toHaveText(
+    frozen.tp[50]!.toLocaleString("en-US") + "TP",
+  );
+  await page.getByRole("combobox", { name: "Dataset" }).selectOption("sms");
+  await expect(slider).toHaveCount(0);
+  await expect(page.getByTestId("ap")).toHaveText(
+    final[0]!.slices.find((s) => s.model === "selected")!.ap.toFixed(4),
+  );
+  expect(
+    await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+  ).toBe(true);
   expect(calls).toEqual([]);
 });

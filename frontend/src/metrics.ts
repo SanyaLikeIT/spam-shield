@@ -34,6 +34,13 @@ export interface Slice {
   tp: number[];
   fp: number[];
   errors: { n: number; fp: number; fn: number }[];
+  policy?: {
+    flags: number | null;
+    flag_precision: number | null;
+    combined_recall: number | null;
+    review: number;
+    combined_fn: number;
+  };
   p50: number;
   p95: number;
   rss: number;
@@ -97,7 +104,10 @@ export function thresholdFor(
 ) {
   return partition === "dev" ? selected : 50;
 }
-export function validate(data: Experiment[]) {
+export function validate(
+  data: Experiment[],
+  partition: Experiment["partition"] = "dev",
+) {
   if (
     !Array.isArray(data) ||
     data.map((r) => r.task).join(",") !== "sms,email,toxicity"
@@ -105,14 +115,18 @@ export function validate(data: Experiment[]) {
     throw new Error("Missing datasets");
   for (const entry of data) {
     if (
-      entry.partition !== "dev" ||
+      entry.partition !== partition ||
       entry.bootstrap < 1000 ||
       new Set(entry.slices.map((s) => s.language + variant(s))).size !==
         entry.slices.length
     )
-      throw new Error("Invalid development data");
+      throw new Error("Invalid experiment partition");
     for (const s of entry.slices) {
       if (
+        (partition === "test" &&
+          (!s.policy ||
+            s.policy.review > s.n ||
+            s.policy.combined_fn > s.positive)) ||
         s.positive <= 0 ||
         s.positive >= s.n ||
         s.n !== s.bins.reduce((n, b) => n + b.n, 0) ||
@@ -137,14 +151,18 @@ export function validate(data: Experiment[]) {
   }
   return data;
 }
-export async function verified(bytes: ArrayBuffer, expected: string) {
+export async function verified(
+  bytes: ArrayBuffer,
+  expected: string,
+  partition: Experiment["partition"] = "dev",
+) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   if (
     Array.from(digest, (n) => n.toString(16).padStart(2, "0")).join("") !==
     expected.trim()
   )
     throw new Error("Invalid aggregate digest");
-  return validate(JSON.parse(new TextDecoder().decode(bytes)));
+  return validate(JSON.parse(new TextDecoder().decode(bytes)), partition);
 }
 
 export const comparisons = [

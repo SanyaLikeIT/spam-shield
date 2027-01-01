@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device, Language, Model, Settings, Task } from "./api";
-import { languages, modelName, pick, tasks } from "./config";
+import { exceededOnTest, languages, modelName, pick, tasks } from "./config";
 
 export function Select({
   icon,
@@ -119,11 +119,13 @@ export function Controls({ models, value, change, disabled }: ControlsProps) {
           and refresh.
         </p>
       )}
-      {current?.research_only.includes(device) && (
-        <p role="status" className="notice">
-          Research only. This variant exceeded the conversion limits.
-        </p>
-      )}
+      {current &&
+        (current.research_only.includes(device) ||
+          exceededOnTest(current.name, device)) && (
+          <p role="status" className="notice">
+            Research only. This variant exceeded the conversion limits.
+          </p>
+        )}
     </>
   );
 }

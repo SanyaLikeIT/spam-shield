@@ -27,6 +27,7 @@ import type {
 } from "./api";
 import {
   duration,
+  exceededOnTest,
   methods,
   modelName,
   pct,
@@ -180,7 +181,7 @@ function PredictionDetails({ p, text }: { p: Prediction; text: string }) {
           <code title={p.policy_version}>{p.policy_version.slice(0, 8)}</code>
         </span>
       </div>
-      {p.research_only && (
+      {(p.research_only || exceededOnTest(p.model, p.device)) && (
         <p className="notice">Research only. Conversion limits exceeded.</p>
       )}
       <div className="details">
@@ -469,7 +470,9 @@ export function Analysis({ models }: { models: Model[] }) {
                     >
                       <span>
                         {modelName(p.model)} · {p.device.toUpperCase()}
-                        {p.research_only ? " · Research" : ""}
+                        {p.research_only || exceededOnTest(p.model, p.device)
+                          ? " · Research"
+                          : ""}
                       </span>
                       <span>
                         {pct(p.score)} · {p.decision}

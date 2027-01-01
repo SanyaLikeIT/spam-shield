@@ -20,6 +20,9 @@ export const opposite: Record<Label, Label> = {
 export const readable = (v: string) => v.replaceAll("_", " ");
 export const pct = (v: number) => (v * 100).toFixed(1) + "%";
 export const duration = (v: number) => v.toFixed(1) + " ms";
+// Keep the original development verdict and surface later holdout failures separately.
+export const exceededOnTest = (model: string, device: Device) =>
+  model === "onnx_student_int8" && device === "cpu";
 export function modelName(name: string) {
   const names: Record<string, string> = {
     selected: "Tuned linear SVC",

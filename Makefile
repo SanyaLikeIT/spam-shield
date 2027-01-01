@@ -199,3 +199,16 @@ load:
 .PHONY: notebook
 notebook: doctor
 	$(GPU) -m spamshield notebook
+
+.PHONY: freeze evaluate export-final verify-public verify-report
+freeze: doctor audit-splits
+	$(GPU) -m spamshield freeze
+
+evaluate: doctor
+	$(GPU) -m spamshield evaluate $(if $(REPEAT),--repeat)
+
+export-final verify-public:
+	$(CPU) -m spamshield $@
+
+verify-report:
+	$(CPU) -m spamshield verify-report --all
