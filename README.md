@@ -143,3 +143,9 @@ For optional local PostgreSQL storage, set `SPAMSHIELD_DATABASE_URL` privately, 
 Run `make ui-setup ui-check` with Node.js 24 or 26. Start `make api` or `make api-cuda` in one terminal and `make ui` in another. Visit [SpamShield](http://127.0.0.1:5173). The first prediction uses a synthetic SMS. Choose a model and device, try a comparison, or open Batch review. The timer shows server computation, including any model load. Comparisons show total elapsed time.
 
 After the build, stop both servers. Run `env CHROMIUM=(command -v chromium) SPAMSHIELD_TEST_CUDA=1 make ui-e2e` in fish with the prepared model registry. Playwright starts the API and preview automatically. Omit the CUDA variable for CPU inference.
+
+## Recorded analytics
+
+Open [Analytics](http://127.0.0.1:5173/#analytics) with just the frontend running. The client verifies the aggregate file against its SHA-256 before displaying it. The development view compares calibrated probabilities on identical language slices, with 95% percentile intervals from 1,000 whole-template bootstrap samples. The precision–recall explorer moves in 1% steps. AP uses all scores. Length errors and macro F1 use a fixed 0.5 cutoff. No exploratory control changes live policies.
+
+Run `make analytics` after registry preparation, benchmarking and active learning to regenerate this snapshot. Neural inference runs on CUDA, sparse models on CPU and ONNX on their declared providers for parity. Long development emails follow each model’s original preprocessing limits. Timings and peak memory come from separate synthetic benchmarks. Active learning uses inner validation. No test observations are included. Run `env SPAMSHIELD_REPORT_ONLY=1 CHROMIUM=(command -v chromium) make ui-e2e` to check the built report without the API.

@@ -4,6 +4,7 @@ import gc
 import json
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -146,16 +147,20 @@ class Loaded:
         else:
             raise ValueError("Unknown format")
 
-    def probability(self, items: list[Message]) -> Values:
+    def probability(self, items: Sequence[Message | Example]) -> Values:
         if not items or any(m.language not in self.meta.policies for m in items):
             raise ValueError("Unsupported input language or empty batch")
         texts = [m.text for m in items]
+
+        def examples() -> list[Example]:
+            return [m.example() if isinstance(m, Message) else m for m in items]
+
         if self.meta.family == "linear":
             margins = sparse(self.features.transform(texts)) @ self.coef + self.bundle.bias
         elif self.meta.family == "transformer":
-            margins = self.neural.score([m.example() for m in items])
+            margins = self.neural.score(examples())
         elif self.meta.family == "minilm":
-            ids = encode(self.encoder.tok, [m.example() for m in items], self.meta.limit)
+            ids = encode(self.encoder.tok, examples(), self.meta.limit)
             margins = self.head.score(self.encoder.transform(ids, 16))
         elif self.meta.family == "onnx":
             return self.portable.probability(texts)

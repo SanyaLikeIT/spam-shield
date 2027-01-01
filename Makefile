@@ -171,3 +171,7 @@ ui-check:
 
 ui-e2e:
 	npm --prefix frontend run e2e
+
+.PHONY: analytics
+analytics: doctor
+	$(GPU) -m spamshield.analytics
