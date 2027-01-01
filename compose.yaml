@@ -1,0 +1,149 @@
+name: spamshield
+x-cpu: &cpu
+  image: spamshield-api:cpu
+  build:
+    context: .
+    dockerfile: deployment/api.Dockerfile
+    args: {DEVICE: cpu}
+
+x-api: &api
+  depends_on:
+    postgres: {condition: service_healthy}
+  ports: ["127.0.0.1:8000:8000"]
+  networks:
+    default:
+      aliases: [api]
+  volumes:
+    - models:/models:ro
+    - socket:/var/run/postgresql:ro
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  cpus: 2
+  mem_limit: 4g
+  environment: &environment
+    SPAMSHIELD_DATABASE_URL: "host=/var/run/postgresql dbname=spamshield user=spamshield"
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/ready',timeout=4)"]
+    interval: 5s
+    timeout: 5s
+    start_period: 30s
+    retries: 12
+
+services:
+  cpu:
+    <<: [*api, *cpu]
+    profiles: [light]
+  cuda:
+    <<: *api
+    profiles: [gpu]
+    image: spamshield-api:cuda
+    build:
+      context: .
+      dockerfile: deployment/api.Dockerfile
+      args: {DEVICE: cuda}
+    mem_limit: 8g
+    devices: ["nvidia.com/gpu=all"]
+    environment:
+      <<: *environment
+      REQUIRE_CUDA: "1"
+
+  import-models:
+    <<: *cpu
+    profiles: [tools]
+    network_mode: none
+    volumes: ["models:/models"]
+    cap_drop: [ALL]
+    command: ["tar", "--extract", "--file=-", "--no-same-owner", "--keep-old-files", "--directory", "/models"]
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deployment/frontend.Dockerfile
+    ports: ["127.0.0.1:5173:8080"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+  postgres:
+    build:
+      context: .
+      dockerfile: deployment/postgres.Dockerfile
+    network_mode: none
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD", "psql", "-U", "postgres", "-d", "spamshield", "-c", "SELECT 1"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  mlflow:
+    <<: *cpu
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5050", "--workers", "1", "--backend-store-uri", "sqlite:////tracking/tracking.sqlite", "--default-artifact-root", "file:///tracking/artifacts", "--no-serve-artifacts"]
+    ports: ["127.0.0.1:5050:5050"]
+    volumes: ["tracking:/tracking"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:5050/health',timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 12
+
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./deployment/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - metrics:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    depends_on:
+      prometheus: {condition: service_healthy}
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      SPAMSHIELD_PROMETHEUS_URL: http://prometheus:9090
+      SPAMSHIELD_DASHBOARDS: /etc/grafana/dashboards
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./monitoring/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/dashboards:/etc/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+volumes:
+  models:
+  socket:
+  pgdata:
+  tracking:
+  metrics:
+  grafana:

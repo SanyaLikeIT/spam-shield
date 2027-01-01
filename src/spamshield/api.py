@@ -119,23 +119,45 @@ class Worker:
     def __init__(self, timeout: float):
         self.timeout = timeout
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="inference")
-        self.busy = False
+        self.gate = asyncio.Lock()
+        self.waiting = 0
+        self.stalled = False
+
+    @property
+    def busy(self) -> bool:
+        return self.gate.locked()
 
     async def execute(self, fn: Callable[[], T]) -> T:
-        if self.busy:
+        if self.waiting >= 7 or self.stalled:
             raise HTTPException(429, "busy")
-        self.busy = True
-        future = asyncio.get_running_loop().run_in_executor(self.pool, fn)
+        deadline = time.monotonic() + self.timeout
+        self.waiting += 1
+        try:
+            async with asyncio.timeout(min(2.0, self.timeout)):
+                await self.gate.acquire()
+        except TimeoutError:
+            raise HTTPException(429, "busy") from None
+        finally:
+            self.waiting -= 1
+        try:
+            future = asyncio.get_running_loop().run_in_executor(self.pool, fn)
+        except RuntimeError:
+            self.gate.release()
+            raise HTTPException(503, "inference_unavailable") from None
 
         def release(done: asyncio.Future[T]) -> None:
-            self.busy = False
+            self.stalled = False
+            self.gate.release()
             if not done.cancelled():
                 done.exception()
 
         future.add_done_callback(release)
         try:
-            return await asyncio.wait_for(asyncio.shield(future), self.timeout)
+            return await asyncio.wait_for(
+                asyncio.shield(future), max(0.0, deadline - time.monotonic())
+            )
         except TimeoutError:
+            self.stalled = not future.done()
             raise HTTPException(504, "inference_timeout") from None
         except Unavailable:
             raise HTTPException(503, "model_unavailable") from None

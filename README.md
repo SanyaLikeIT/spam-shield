@@ -128,7 +128,7 @@ Run `make benchmark` with the full registry. Each process times one cold predict
 
 Use `make api` for CPU or `make api-cuda` for both devices. The server binds to `127.0.0.1:8000`. Open the [OpenAPI schema](http://127.0.0.1:8000/openapi.json) or inspect `/health`, `/ready`, `/models` and `/results/{task}`. Results expose numeric synthetic benchmarks. Readiness requires a locally available model.
 
-POST the CLI JSON to `/predict`. Wrap up to 1,000 requests in `items` for `/batch`. Send a single `message` plus two to eight distinct `choices` (task, model and device) for `/compare`. Add one supported `method` to a prediction request for `/explain`. Requests allow 2 MiB and 16,384 characters per message. A busy inference worker returns 429. A 120-second deadline returns 504 and the slot stays occupied until the computation finishes. Only the local UI on port 5173 may make cross-origin requests.
+POST the CLI JSON to `/predict`. Wrap up to 1,000 requests in `items` for `/batch`. Send a single `message` plus two to eight distinct `choices` (task, model and device) for `/compare`. Add one supported `method` to a prediction request for `/explain`. Requests allow 2 MiB and 16,384 characters per message. One worker handles inference in order. At most seven requests can wait for up to two seconds. A full queue, expired wait or stalled worker returns 429. A 120-second deadline returns 504 and the slot stays occupied until the computation finishes. Only the local UI on port 5173 may make cross-origin requests.
 
 ## Manual review
 
@@ -157,3 +157,25 @@ The API exposes `/metrics`. Set `PROMETHEUS_HOME` and `GRAFANA_HOME` to the unpa
 Run `make reference` after regenerating analytics to bind dev histograms to the split and model versions. Unmatched predictions are counted separately. Each scored prediction contributes once, including each model in a comparison. Explanations do not add observations. Length bins end at 80, 160 and 320 characters, digit bins at 0, 3 and 8 digits, then overflow. Language order is English, Spanish, German. Scores use ten equal-width bins.
 
 Non-overlapping windows of 256 predictions avoid double-counting and give about 26 samples per uniform score bin. Smaller windows wait. Half-count smoothing handles zeros. Require both PSI ≥ 0.25 and Jensen–Shannon divergence ≥ 0.08 bits in two consecutive windows to limit noisy alerts. These are local investigation thresholds. In `make drift-check`, 1,000 multinomial draws per reference histogram gave a maximum divergence of 0.0223 bits or less. This simulation assumes independent draws. One normal window clears the signal. Alerts expire after 30 minutes without a new window. Verify labeled outcomes before concluding that quality has changed.
+
+## Local containers
+
+Use recent Docker Compose on Linux x86-64. Choose a fresh Compose project, stop native services on the same ports and prepare the local registry first. Images contain code and dependencies only. The offline importer verifies assets on the host and streams them into a new volume. The API mounts it read-only. Do not pipe an untrusted archive into this service.
+
+```fish
+docker compose --profile light config --quiet
+docker compose --profile light build cpu postgres frontend
+.venv/bin/python deployment/export_models.py | docker compose --profile tools run --rm --no-deps -T import-models
+docker compose --profile light up --no-build --wait --wait-timeout 150
+python3 deployment/smoke.py light
+make load
+docker compose --profile light down
+```
+
+Open [the UI](http://127.0.0.1:5173). PostgreSQL accepts local peer authentication on a shared Unix socket. MLflow on 5050 has a separate tracking volume. The smoke check restarts the database and API, restores a logical backup to a temporary database and deletes its synthetic decision. Use it only with an isolated demo stack. Shutdown keeps named volumes. Skip the import when restarting with the same models.
+
+With NVIDIA CDI and a CUDA 12.8 compatible driver, build `docker compose --profile gpu build cuda` after the light build. Run `docker compose --profile gpu --profile monitoring up --no-build --wait --wait-timeout 150`, then `python3 deployment/smoke.py gpu --monitoring`. This checks CUDA inference, the Grafana dashboard and live Prometheus samples. Shut down with `docker compose --profile gpu --profile monitoring down`. The two API profiles share a port and must run separately.
+
+For browser tests against a running stack use `env SPAMSHIELD_TEST_COMPOSE=1 CHROMIUM=(command -v chromium) make ui-e2e`, adding `SPAMSHIELD_TEST_CUDA=1` for the GPU profile. Native benchmark reports remain in the host store, outside the inference volume.
+
+`make load` requires k6 (tested with 2.4.0). It sends a fixed synthetic SMS to the selected linear model on loopback. Four clients wait 10 ms after each request. Warm up for 10 seconds, then measure for 30 seconds. Limits are under 1% failed predictions and p95 under 100 ms. Immediate rejection initially returned HTTP 429 on 5,237 of 9,449 native requests. With bounded waiting, native passed 8,870 of 8,870 at 295.6 requests/s (p50 2.95 ms, p95 4.23 ms). In rootless Docker, the API passed 8,263 of 8,263 at 275.3 requests/s (p50 3.46 ms, p95 7.37 ms) with a 2 CPU quota, 4 GiB limit and 328 MiB peak cgroup memory. These figures describe a warm, single-model workload on one laptop.

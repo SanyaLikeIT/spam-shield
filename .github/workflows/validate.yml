@@ -41,3 +41,28 @@ jobs:
           node-version: "24"
           package-manager-cache: false
       - run: make ui-setup ui-check
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE_PROJECT_NAME: spamshield-ci
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and verify the CPU stack with a fresh synthetic registry
+        run: |
+          docker compose --profile light config --quiet
+          docker compose --profile gpu --profile monitoring config --quiet
+          docker compose --profile light build cpu postgres frontend
+          docker compose --profile tools run --rm --no-deps -T import-models python deployment/fixture.py
+          if retry=$(docker compose --profile tools run --rm --no-deps -T import-models python deployment/fixture.py 2>&1); then
+            echo "Fixture unexpectedly overwrote the model volume"
+            exit 1
+          fi
+          grep -q "Requires a new, empty CI models volume" <<< "$retry"
+          docker compose --profile light up --no-build --wait --wait-timeout 150
+          python3 deployment/smoke.py light
+      - if: always()
+        run: docker compose --profile light down

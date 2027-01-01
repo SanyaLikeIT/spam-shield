@@ -35,8 +35,8 @@ test:
 	HF_HUB_OFFLINE=1 $(CPU) -m pytest -q
 
 lint:
-	$(CPU) -m ruff check src tests
-	$(CPU) -m ruff format --check src tests
+	$(CPU) -m ruff check src tests deployment
+	$(CPU) -m ruff format --check src tests deployment
 
 typecheck:
 	$(CPU) -m mypy
@@ -191,3 +191,7 @@ test-monitoring:
 .PHONY: drift-check
 drift-check:
 	$(CPU) -m pytest -qs tests/monitoring.py::test_stationary_samples
+
+.PHONY: load
+load:
+	bash deployment/load.sh

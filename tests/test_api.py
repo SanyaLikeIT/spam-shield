@@ -5,6 +5,7 @@ import sys
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -155,6 +156,41 @@ def test_actual_timeout_does_not_release_inference_slot() -> None:
                     break
                 await asyncio.sleep(0.01)
             assert await worker.execute(lambda: 2) == 2
+        finally:
+            signal.set()
+            worker.pool.shutdown()
+
+    asyncio.run(run())
+
+
+def test_bounded_waiting_room_orders_work_and_recovers_from_cancellation() -> None:
+    async def run() -> None:
+        worker = Worker(4)
+        signal = threading.Event()
+        order: list[int] = []
+        try:
+            active = asyncio.create_task(worker.execute(lambda: signal.wait(timeout=3)))
+            await asyncio.sleep(0)
+
+            def record(i: int) -> None:
+                order.append(i)
+
+            tasks = [asyncio.create_task(worker.execute(partial(record, i))) for i in range(7)]
+            await asyncio.sleep(0)
+            assert not order and worker.waiting == 7
+            with pytest.raises(HTTPException) as busy:
+                await worker.execute(lambda: record(7))
+            assert busy.value.status_code == 429
+            tasks[2].cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await tasks[2]
+            signal.set()
+            assert await active
+            for i, job in enumerate(tasks):
+                if i != 2:
+                    await job
+            assert order == [0, 1, 3, 4, 5, 6]
+            assert worker.waiting == 0 and not worker.busy
         finally:
             signal.set()
             worker.pool.shutdown()
