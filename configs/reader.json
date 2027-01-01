@@ -1,6 +1,6 @@
 {
   "initial": "e0a196763cc97884e5409efb6606afb1ee7f8356642b2cd9e9e363d3fcdb6c82",
   "formatted": "9cb2f65cb1d8fdf1dac90d85d409b6bb1c4c5ad0778945df35831a2206702831",
-  "release": "d33157c3eee16b9d792517feaa4b9e67800cef6b66c84e2e74a15a4fd8ec83a2",
-  "changes": "Ruff expanded the dependency list. The reader verifies both byte versions. All other frozen files must match exactly."
+  "release": "4c64e0ff51bad04d88a4664a29e2e63e3eda2e285b8e6e5bfe78fff4ce5e940c",
+  "changes": "Ruff expanded the dependency list. A replay can reconstruct the exact classical JSON preceding the masked option when its value is false. All other frozen source files must match exactly."
 }

@@ -314,6 +314,38 @@ def verified_dependencies(original: dict[str, str]) -> bool:
     }
 
 
+def legacy_digest(path: Path, digest: str, task: Task) -> str:
+    """Reconstruct the original JSON only when the added option has its old default."""
+    import hashlib
+
+    from .linear import load_bundle
+
+    bundle = load_bundle(path, digest, task, split_key(task))
+    if bundle.options.masked:
+        raise PermissionError("Changed preprocessing")
+    data = bundle.model_dump(mode="json")
+    if path.read_bytes() != canonical(data) + b"\n":
+        raise PermissionError("Noncanonical linear artifact")
+    del data["options"]["masked"]
+    return hashlib.sha256(canonical(data) + b"\n").hexdigest()
+
+
+def replay_inventory(task: Task, frozen: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
+    if task == "toxicity":
+        return new
+    models = new["models"].copy()
+    catalog, folder = current(task)
+    for m in catalog.models:
+        if m.family != "linear" or not m.weights.startswith("classical/"):
+            continue
+        model = models[m.name]
+        digest = model["weight_sha256"]
+        if digest != frozen["models"][m.name]["weight_sha256"]:
+            original = legacy_digest(safe_child(folder, m.weights), digest, task)
+            models[m.name] = {**model, "weight_sha256": original}
+    return {**new, "models": models}
+
+
 def read_freeze(path: Path) -> dict[str, Any]:
     pin = path.with_suffix(".sha256")
     if (
@@ -366,6 +398,8 @@ def prepare(settings: Execution, *, create: bool, repeat: bool = False) -> dict[
     if lock["settings"] != asdict(settings) or sha(DEV) != lock["development"]:
         raise PermissionError("Execution settings changed")
     for t, overview in tasks.items():
+        if repeat:
+            overview = replay_inventory(t, lock["tasks"][t], overview)
         check_frozen(lock["tasks"][t], overview, repeat)
     return lock
 

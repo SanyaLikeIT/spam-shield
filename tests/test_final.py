@@ -112,11 +112,15 @@ def test_reader_revision_preserves_exact_pretest_source() -> None:
     reader = "src/spamshield/freeze.py"
     code = (PROJECT / reader).read_text()
     assert hashlib.sha256(code.encode()).hexdigest() == spec["release"]
-    # Remove just the revision check and require byte-for-byte reconstruction.
+    # Account for the release reader and the repeat-only JSON compatibility guard.
     formatted = (
         code[: code.index("def verified_dependencies(")] + code[code.index("def read_freeze(") :]
     ).replace(
         'not verified_dependencies(lock["dependencies"])', 'lock["dependencies"] != dependencies()'
+    )
+    formatted = formatted.replace(
+        '        if repeat:\n            overview = replay_inventory(t, lock["tasks"][t], overview)\n',
+        "",
     )
     assert hashlib.sha256(formatted.encode()).hexdigest() == spec["formatted"]
     i = formatted.index("    modules = ")
@@ -128,3 +132,37 @@ def test_reader_revision_preserves_exact_pretest_source() -> None:
     assert verified_dependencies(hashes)
     assert not verified_dependencies({**hashes, "src/spamshield/evaluation.py": "f" * 64})
     assert not verified_dependencies({**hashes, reader: "0" * 64})
+
+
+def test_replay_default_option_recovers_only_matching_bundle(tmp_path: Path) -> None:
+    import hashlib
+
+    from spamshield.freeze import legacy_digest
+    from spamshield.linear import Bundle, Dictionary, Options
+    from spamshield.partitions import split_key
+    from spamshield.records import canonical, save, sha
+
+    path = tmp_path / "model.json"
+    model = Bundle(
+        task="sms",
+        split=split_key("sms"),
+        seed=42,
+        method="svc",
+        view="char",
+        dictionaries=[Dictionary(block="char", terms=["cat"], idf=[1.0])],
+        options=Options(),
+        weights=[0.25],
+        bias=-0.5,
+    )
+    old = model.model_dump()
+    del old["options"]["masked"]
+    original = hashlib.sha256(canonical(old) + b"\n").hexdigest()
+    save(path, model)
+    assert legacy_digest(path, sha(path), "sms") == original
+    save(path, model.model_copy(update={"weights": [0.252]}))
+    assert legacy_digest(path, sha(path), "sms") != original
+    save(path, model.model_copy(update={"options": Options(masked=True)}))
+    with pytest.raises(PermissionError, match="preprocessing"):
+        legacy_digest(path, sha(path), "sms")
+    with pytest.raises(ValueError, match="digest"):
+        legacy_digest(path, "f" * 64, "sms")
