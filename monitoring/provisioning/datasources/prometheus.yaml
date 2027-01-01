@@ -1,0 +1,11 @@
+apiVersion: 1
+datasources:
+  - name: SpamShield Prometheus
+    uid: spamshield-prom
+    type: prometheus
+    access: proxy
+    url: $SPAMSHIELD_PROMETHEUS_URL
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 5s

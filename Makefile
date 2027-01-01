@@ -175,3 +175,19 @@ ui-e2e:
 .PHONY: analytics
 analytics: doctor
 	$(GPU) -m spamshield.analytics
+
+.PHONY: reference
+reference:
+	$(CPU) -m spamshield.drift
+
+.PHONY: monitoring
+monitoring:
+	$(CPU) -m spamshield.monitor
+
+.PHONY: test-monitoring
+test-monitoring:
+	$(CPU) -m pytest -qs tests/monitoring.py::test_live_monitoring
+
+.PHONY: drift-check
+drift-check:
+	$(CPU) -m pytest -qs tests/monitoring.py::test_stationary_samples

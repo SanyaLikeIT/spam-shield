@@ -25,6 +25,7 @@ from .portable import Manifest, Portable
 from .records import Digest, Record, Task, fingerprint, safe_child
 from .registry import Model, current
 from .settings import Device, Execution
+from .telemetry import Telemetry
 from .transformer import Transformer, load_classifier
 
 Language = Literal["en", "es", "de"]
@@ -222,7 +223,8 @@ class Loaded:
 class Runtime:
     """The owner serializes requests. A switch releases the old weights before loading."""
 
-    def __init__(self, settings: Execution):
+    def __init__(self, settings: Execution, telemetry: Telemetry | None = None):
+        self.telemetry = telemetry
         self.settings = settings
         self.loaded: Loaded | None = None
         self.choice: Choice | None = None
@@ -241,6 +243,7 @@ class Runtime:
             return self.loaded
         if self.loaded is not None:
             self.unload()
+        start = time.perf_counter()
         try:
             catalog, folder = current(choice.task)
             selected = next((m for m in catalog.models if m.name == choice.model), None)
@@ -251,11 +254,18 @@ class Runtime:
             raise
         except (OSError, KeyError, ValueError, RuntimeError, ImportError):
             raise Unavailable("Model files, device or runtime are unavailable") from None
+        finally:
+            if self.telemetry:
+                self.telemetry.loaded(choice, time.perf_counter() - start, self.loaded is not None)
         self.choice = choice
         return self.loaded
 
     def predict(self, choice: Choice, items: list[Message]) -> list[Prediction]:
-        return self.get(choice).predict(items)
+        predictions = self.get(choice).predict(items)
+        if self.telemetry:
+            for item, prediction in zip(items, predictions, strict=True):
+                self.telemetry.observe(item, prediction)
+        return predictions
 
     def one(self, request: Request) -> Prediction:
         choice = Choice(task=request.task, model=request.model, device=request.device)

@@ -1,0 +1,13 @@
+groups:
+  - name: spamshield
+    rules:
+      - alert: SpamShieldDrift
+        expr: |
+          (spamshield_drift == 1) and on(job, instance, task, model, device)
+          (time() - spamshield_window_timestamp_seconds < 1800)
+        for: 5s
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Check the {{ $labels.feature }} distribution for {{ $labels.task }}'
+          description: Two windows exceeded both drift limits. Check inputs and labeled outcomes before drawing conclusions about accuracy.

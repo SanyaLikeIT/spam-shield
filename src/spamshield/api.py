@@ -10,11 +10,13 @@ from typing import Any, Literal, TypeVar
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST
 from pydantic import Field, model_validator
 from starlette.exceptions import HTTPException as HTTPError
 from starlette.requests import Request as HTTPRequest
 
+from .drift import Reference
 from .inference import Choice, Message, Prediction, Request, Runtime, Unavailable, models
 from .limits import ORIGINS, BodyLimit
 from .records import Digest, Record, Report, Run, Task
@@ -22,6 +24,7 @@ from .registry import current
 from .review import Sessions
 from .review_api import routes
 from .settings import Device, Execution
+from .telemetry import HTTPMetrics, Telemetry
 from .vault import storage
 
 T = TypeVar("T")
@@ -171,7 +174,8 @@ def aggregate(task: Task) -> Aggregate:
 
 
 def create_app(settings: Execution, *, timeout: float = 120.0) -> FastAPI:
-    runtime = Runtime(settings)
+    telemetry = Telemetry(Reference.load())
+    runtime = Runtime(settings, telemetry)
     worker = Worker(timeout)
     sessions = Sessions()
 
@@ -204,6 +208,12 @@ def create_app(settings: Execution, *, timeout: float = 120.0) -> FastAPI:
         allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type", "X-Review-Session", "X-Review-Key"],
     )
+
+    app.add_middleware(HTTPMetrics, telemetry=telemetry)
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics() -> Response:
+        return Response(telemetry.render(), headers={"Content-Type": CONTENT_TYPE_LATEST})
 
     @app.exception_handler(RequestValidationError)
     async def invalid(_: HTTPRequest, exc: RequestValidationError) -> JSONResponse:
