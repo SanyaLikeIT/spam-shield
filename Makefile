@@ -212,3 +212,12 @@ export-final verify-public:
 
 verify-report:
 	$(CPU) -m spamshield verify-report --all
+
+.PHONY: reproduce reproduce-all compare-replay
+reproduce: doctor-cpu check verify-storage verify-public clean-generated
+
+reproduce-all:
+	$(CPU) deployment/reproduce.py $(if $(filter 1,$(RESUME)),--resume,--fresh) $(if $(STOP_AFTER),--stop-after "$(STOP_AFTER)")
+
+compare-replay:
+	$(CPU) deployment/compare_replay.py

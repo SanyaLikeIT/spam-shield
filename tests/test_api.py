@@ -75,6 +75,8 @@ def test_contract_and_cli_parity(local_models: Path, caplog: pytest.LogCaptureFi
                 assert explanation.json()["prediction"] == expected
                 assert explanation.json()["attribution"] and MARKER not in explanation.text
             assert MARKER not in response.text + batch.text + compared.text
+            telemetry = await http.get("/metrics")
+            assert telemetry.status_code == 200 and MARKER not in telemetry.text
 
     asyncio.run(run())
     assert MARKER not in caplog.text

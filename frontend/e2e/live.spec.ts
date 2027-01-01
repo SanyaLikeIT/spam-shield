@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import Papa from "papaparse";
 import { pct, sample } from "../src/config";
@@ -29,18 +30,31 @@ if (noModels) {
     await expect(score).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: "test-results/message.png", fullPage: true });
+    const payload = {
+      task: "sms",
+      model: "selected",
+      device: "cpu",
+      message: { text: sample("sms", "en"), language: "en" },
+    };
     const response = await request.post("http://127.0.0.1:8000/predict", {
-      data: {
-        task: "sms",
-        model: "selected",
-        device: "cpu",
-        message: { text: sample("sms", "en"), language: "en" },
-      },
+      data: payload,
     });
     expect(response.ok()).toBeTruthy();
-    await expect(score).toHaveText(
-      pct((await response.json()).prediction.score),
+    const prediction = (await response.json()).prediction;
+    const cli = JSON.parse(
+      execFileSync(".venv/bin/python", ["-m", "spamshield", "predict"], {
+        cwd: "..",
+        input: JSON.stringify(payload),
+        encoding: "utf8",
+        timeout: 60000,
+      }),
     );
+    expect(cli.prediction).toEqual(prediction);
+    await expect(score).toHaveText(pct(prediction.score));
+    await expect(page.getByTitle(prediction.version)).toBeVisible();
+    const metrics = await request.get("http://127.0.0.1:8000/metrics");
+    expect(metrics.ok()).toBeTruthy();
+    expect(await metrics.text()).not.toContain(payload.message.text);
     for (const method of ["Linear", "SHAP", "LIME"]) {
       await page.getByRole("button", { name: method, exact: true }).click();
       await expect(page.locator(".effect").first()).toBeVisible();

@@ -201,3 +201,17 @@ On [SMS](results/sms/results.json), RoBERTa reached AP 0.9919. The word and char
 On [email](results/email/results.json), DistilBERT scored AP 0.9997 on Enron-Spam and 0.8298 on SpamAssassin, where word logistic regression scored 0.9155. The tuned SVC reached just 45.5% external flag precision. Applying it to SMS gave AP 0.1802. Thresholds chosen for 98% precision on dev offer no production guarantee.
 
 For [toxicity](results/toxicity/results.json), pooled XLM-R averaged 0.9083 macro F1 across languages. German favored the tuned character model by 0.0030. XLM-R achieved 0.6406 on English ToxicChat. In 120 synthetic mention pairs, 21 character-model decisions changed versus zero for pooled XLM-R. This small probe cannot establish fairness.
+
+## Reproduction checks
+
+After CPU setup, `make reproduce` runs offline checks, the synthetic training smoke, a DVC and MLflow round trip and public report verification. For a full run, install both environments and select an empty persistent store outside Git. The pipeline needs network access for pinned backbones and the local SMS notebook. Provide the original archives in `LOCAL_DATA` to avoid fetching the classification datasets again.
+
+```fish
+set -gx SPAMSHIELD_STORE (mktemp -d "$HOME/spamshield-replay.XXXXXXXX")
+make reproduce-all
+.venv/bin/python -m deployment.evidence --record
+```
+
+Continue an interrupted run with `make reproduce-all RESUME=1` in the same store. Use `STOP_AFTER=audit-splits` for a controlled interruption. The runner checks the hardware, code, package versions, prior step receipts and report digests before continuing. Fresh mode refuses existing files. The engine restores an interrupted neural step from the latest verified checkpoint. The notebook runs in its own temporary directory and starts over if interrupted.
+
+The final comparison requires identical splits, decision digests and confusion counts. Absolute numerical differences above 0.00002 fail. Inspect `replay/comparison.json` for differences and `replay/state.json` for progress, including the private log hashes. Run `.venv/bin/python -m deployment.evidence` to verify the published receipt on CPU. With the SMS data and DistilBERT snapshot present, run `.venv-cuda/bin/python -m pytest -qs tests/recovery.py` to check termination, corruption handling and exact recovery on CUDA.
